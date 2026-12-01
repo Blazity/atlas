@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { applyManagedBlock, inspectManagedBlock, hasManagedBlock } from "../src/managed-blocks.js";
+import { applyManagedBlock, inspectManagedBlock, hasManagedBlock, managedBlockBody } from "../src/managed-blocks.js";
 
 test("inserts a managed block without removing human content", () => {
   const existing = "# Project\n\nHuman rules stay here.\n";
@@ -10,6 +10,21 @@ test("inserts a managed block without removing human content", () => {
   assert.match(next, /Human rules stay here/);
   assert.match(next, /BEGIN ATLAS: atlas/);
   assert.match(next, /Managed content/);
+});
+
+test("writes blank lines inside the markers so Markdown formatters leave the block alone", () => {
+  const next = applyManagedBlock("# Project\n", "atlas", "Managed content");
+
+  assert.equal(next, "# Project\n\n<!-- BEGIN ATLAS: atlas -->\n\nManaged content\n\n<!-- END ATLAS: atlas -->\n");
+});
+
+test("managedBlockBody ignores blank lines around the markers", () => {
+  const compact = "<!-- BEGIN ATLAS: atlas -->\nBody\n<!-- END ATLAS: atlas -->\n";
+  const spaced = "<!-- BEGIN ATLAS: atlas -->\n\nBody\n\n<!-- END ATLAS: atlas -->\n";
+
+  assert.equal(managedBlockBody(compact, "atlas"), "Body");
+  assert.equal(managedBlockBody(spaced, "atlas"), "Body");
+  assert.equal(managedBlockBody("# No block\n", "atlas"), null);
 });
 
 test("updates an existing managed block idempotently", () => {

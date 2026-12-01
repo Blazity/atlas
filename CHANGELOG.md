@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `paths.plans`, `research`, `decisions`, `adrs` and `results` accept `null`
+  to disable them. Doctor neither requires nor creates a disabled path,
+  `status` reports it as disabled, and an alias pointing at a disabled path is
+  a config error.
+- Optional `managedSkills` config array selecting which managed skills are
+  installed, checked and recorded in the lockfile. Configs without it keep all
+  three skills.
+- `minimal` template: memory, vocabulary and the setup and compact skills
+  only, with no planning or review directories and no `atlas-review`.
+- `status --json` artifact entries include a `disabled` boolean.
+
+### Changed
+
+- The managed AGENTS.md block is written with blank lines inside its markers,
+  and doctor compares block bodies, so Markdown formatters such as Prettier no
+  longer cause `stale-managed-block`. Existing workspaces get one fixable
+  `stale-managed-block` after upgrading; run `atlas doctor --fix`.
+- The managed block tells agents to read the memory directory and vocabulary
+  file before changing code, and not to create paths set to `null`.
+- The packaged setup skill is Prettier-formatted, and the setup and compact
+  skills refer to `atlas-review` only when the workspace enables it.
+
 ## [0.5.0] - 2026-07-07
 
 ### Added

@@ -2,7 +2,11 @@ import path from "node:path";
 
 import { packageVersion, parseVersion } from "./version.js";
 
-const requiredPaths = ["language", "memory", "plans", "research", "decisions", "adrs", "results", "skills"];
+const requiredPaths = ["language", "memory", "skills"];
+// Planning and review artifact directories. A workspace can disable any of them
+// by setting its path to null; doctor then neither requires nor creates it.
+export const optionalArtifactPaths = ["plans", "research", "decisions", "adrs", "results"];
+export const managedSkillNames = ["atlas-setup", "atlas-review", "atlas-compact"];
 const setupStates = ["scaffolded", "configured"];
 const agentSurfaceNames = ["claude", "agents", "cursor"];
 const basePathAliases = {
@@ -41,6 +45,14 @@ const templateDefinitions = {
       "docs/handoff": "results",
       "docs/decisions": "decisions"
     }
+  },
+  // Memory, vocabulary and the setup and compact skills only: no planning or
+  // review directories and no atlas-review process gate.
+  minimal: {
+    pathAliases: {},
+    includeBasePathAliases: false,
+    disabledPaths: [...optionalArtifactPaths],
+    managedSkills: ["atlas-setup", "atlas-compact"]
   }
 };
 
@@ -50,29 +62,45 @@ export function createDefaultConfig() {
 
 export function createConfigForTemplate(templateName = "standard", root = ".ai") {
   const template = getTemplateDefinition(templateName);
+  const disabledPaths = new Set(template.disabledPaths ?? []);
+  const defaultPaths = {
+    language: "LANGUAGE.md",
+    memory: "memory",
+    plans: "plans",
+    research: "research",
+    decisions: "decisions",
+    adrs: "decisions/adrs",
+    results: "results",
+    skills: "skills"
+  };
 
-  return {
+  const config = {
     schemaVersion: 1,
     atlasVersion: packageVersion,
     template: template.name,
     setupState: "scaffolded",
     artifactRoot: root,
     agentSurfaces: [...agentSurfaceNames],
-    paths: {
-      language: "LANGUAGE.md",
-      memory: "memory",
-      plans: "plans",
-      research: "research",
-      decisions: "decisions",
-      adrs: "decisions/adrs",
-      results: "results",
-      skills: "skills"
-    },
+    paths: Object.fromEntries(Object.entries(defaultPaths).map(([key, value]) => [key, disabledPaths.has(key) ? null : value])),
     pathAliases: {
-      ...basePathAliases,
+      ...(template.includeBasePathAliases === false ? {} : basePathAliases),
       ...template.pathAliases
     }
   };
+  if (template.managedSkills) {
+    config.managedSkills = [...template.managedSkills];
+  }
+  return config;
+}
+
+// A path key is enabled unless the workspace config sets it to null.
+export function isPathEnabled(config, key) {
+  return typeof config.paths?.[key] === "string";
+}
+
+// Configs without managedSkills keep every managed skill, as before the field existed.
+export function enabledManagedSkills(config) {
+  return Array.isArray(config.managedSkills) ? [...config.managedSkills] : [...managedSkillNames];
 }
 
 export function getTemplateNames() {
@@ -132,12 +160,28 @@ export function validateConfig(config) {
   if (!config.paths || typeof config.paths !== "object" || Array.isArray(config.paths)) {
     errors.push("paths must be an object");
   } else {
-    for (const key of requiredPaths) {
-      if (typeof config.paths[key] !== "string" || config.paths[key].trim() === "") {
-        errors.push(`paths.${key} must be a non-empty string`);
-      } else if (!path.isAbsolute(config.paths[key]) && pathEscapesRoot(config.paths[key])) {
+    for (const key of [...requiredPaths, ...optionalArtifactPaths]) {
+      const value = config.paths[key];
+      if (value === null && optionalArtifactPaths.includes(key)) {
+        continue;
+      }
+      if (typeof value !== "string" || value.trim() === "") {
+        errors.push(optionalArtifactPaths.includes(key)
+          ? `paths.${key} must be a non-empty string, or null to disable it`
+          : `paths.${key} must be a non-empty string`);
+      } else if (!path.isAbsolute(value) && pathEscapesRoot(value)) {
         errors.push(`paths.${key} must not escape artifactRoot`);
       }
+    }
+  }
+
+  if (config.managedSkills !== undefined) {
+    if (!Array.isArray(config.managedSkills)) {
+      errors.push(`managedSkills must be an array drawn from: ${managedSkillNames.join(", ")}`);
+    } else if (config.managedSkills.some((skill) => !managedSkillNames.includes(skill))) {
+      errors.push(`managedSkills must only contain: ${managedSkillNames.join(", ")}`);
+    } else if (new Set(config.managedSkills).size !== config.managedSkills.length) {
+      errors.push("managedSkills must not repeat a skill");
     }
   }
 
@@ -156,6 +200,9 @@ export function validateConfig(config) {
       }
       if (typeof target === "string" && !path.isAbsolute(target) && pathEscapesRoot(target)) {
         errors.push(`pathAliases.${alias} must not escape artifactRoot`);
+      }
+      if (optionalArtifactPaths.includes(target) && config.paths?.[target] === null) {
+        errors.push(`pathAliases.${alias} points to paths.${target}, which is disabled`);
       }
     }
   }
@@ -178,6 +225,9 @@ export function workspaceRootError(value) {
 }
 
 export function resolveArtifactPath(config, keyOrRelativePath) {
+  if (config.paths?.[keyOrRelativePath] === null) {
+    throw new Error(`paths.${keyOrRelativePath} is disabled in the workspace config`);
+  }
   const configuredValue = config.paths?.[keyOrRelativePath] ?? keyOrRelativePath;
   if (path.isAbsolute(configuredValue)) {
     return normalizePath(configuredValue);

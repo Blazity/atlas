@@ -551,7 +551,7 @@ test("doctor reports oversized AI context as advisory-only and --fix does not mu
     assert.match(report.stdout, /No issues found\./);
     assert.match(report.stdout, /^Advisory:$/m);
     assert.match(report.stdout, /\[context-size\] AI context size risk:/);
-    assert.match(report.stdout, /WARN {5}AGENTS\.md +\[##### {5}\]\s+52%/);
+    assert.match(report.stdout, /WARN {5}AGENTS\.md +\[##### {5}\]\s+53%/);
     assert.match(report.stdout, /files within budget/);
     assert.doesNotMatch(report.stdout, /warn 8,000|overflow 32,768|Basis:/);
     assert.match(report.stdout, /Agent handoff: atlas doctor --handoff context-size/);

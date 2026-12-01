@@ -18,9 +18,15 @@ test("initNextStepText leads with a self-locating pasteable agent prompt", () =>
 test("agentManagedBlock carries the documentation depersonalization rules", () => {
   const block = agentManagedBlock();
   assert.match(block, /## Atlas Documentation Rules/);
-  assert.match(block, /needs, decisions, and reasons — never individuals or internal process/);
+  assert.match(block, /needs, decisions, and reasons, never individuals or internal process/);
   assert.match(block, /not "<name> wanted memory"/);
   assert.match(block, /personal names, private schedules, internal-only references, and absolute local paths/);
+});
+
+test("agentManagedBlock tells agents to read memory and vocabulary and to respect disabled paths", () => {
+  const block = agentManagedBlock();
+  assert.match(block, /Before changing code, read the memory directory \(`paths\.memory`\) and the vocabulary file \(`paths\.language`\)/);
+  assert.match(block, /A path set to `null` is disabled: do not create it\./);
 });
 
 test("initNextStepText derives every workspace path from the given root", () => {

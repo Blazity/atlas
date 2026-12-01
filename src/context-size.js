@@ -1,9 +1,9 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { normalizePath, resolveArtifactPath } from "./config.js";
+import { isPathEnabled, normalizePath, resolveArtifactPath } from "./config.js";
 import { repoPath } from "./repo.js";
-import { managedSkillFiles } from "./templates.js";
+import { managedSkillFilesFor } from "./templates.js";
 
 export const contextSizeThresholds = {
   rootInstruction: { warn: 8000, warnLines: 200, overflow: 32768 },
@@ -153,20 +153,16 @@ async function collectContextFileCandidates(repoRoot, config, io) {
     promptLoaded: true
   }, io));
 
-  candidates.push(...await markdownFiles(repoRoot, resolveArtifactPath(config, "decisions"), {
-    category: "decision",
-    thresholdKey: "decision",
-    promptLoaded: false
-  }, io));
-
-  candidates.push(...await markdownFiles(repoRoot, resolveArtifactPath(config, "adrs"), {
-    category: "decision",
-    thresholdKey: "decision",
-    promptLoaded: false
-  }, io));
+  for (const key of ["decisions", "adrs"].filter((candidate) => isPathEnabled(config, candidate))) {
+    candidates.push(...await markdownFiles(repoRoot, resolveArtifactPath(config, key), {
+      category: "decision",
+      thresholdKey: "decision",
+      promptLoaded: false
+    }, io));
+  }
 
   const skillsRoot = resolveArtifactPath(config, "skills");
-  for (const [skillName, fileName] of managedSkillFiles) {
+  for (const [skillName, fileName] of managedSkillFilesFor(config)) {
     candidates.push({
       relativePath: normalizePath(path.join(skillsRoot, skillName, fileName)),
       category: "managed-skill",

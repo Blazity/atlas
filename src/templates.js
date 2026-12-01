@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { createConfigForTemplate, normalizePath } from "./config.js";
+import { createConfigForTemplate, enabledManagedSkills, normalizePath } from "./config.js";
 
 export const managedBlockId = "artifact-paths";
 
@@ -15,13 +15,14 @@ export function agentManagedBlock(root = ".ai") {
     "## Atlas Artifact Paths",
     "",
     `${configReference} is the source of truth for AI artifact locations in this repository.`,
-    "Before writing plans, research, decisions, ADRs, results, memory, vocabulary, or skill outputs, resolve the destination through `artifactRoot`, `paths`, and `pathAliases`.",
+    `Before changing code, read the memory directory (\`paths.memory\`) and the vocabulary file (\`paths.language\`) listed in ${configReference}: they hold the project's product, architecture and stack facts and its canonical terms.`,
+    "Before writing memory, vocabulary, skill outputs, or any plans, research, decisions, ADRs or results the config enables, resolve the destination through `artifactRoot`, `paths`, and `pathAliases`. A path set to `null` is disabled: do not create it.",
     `If an imported skill, template, or instruction mentions a different path, map it through ${configReference} before reading or writing files.`,
     `Do not create new documentation roots unless ${configReference} explicitly allows them.`,
     "",
     "## Atlas Documentation Rules",
     "",
-    "Durable documentation records needs, decisions, and reasons — never individuals or internal process.",
+    "Durable documentation records needs, decisions, and reasons, never individuals or internal process.",
     'Write "memory was needed to persist context across runs", not "<name> wanted memory".',
     "Keep personal names, private schedules, internal-only references, and absolute local paths out of workspace artifacts."
   ].join("\n");
@@ -65,6 +66,12 @@ export const managedSkillFiles = [
   ["atlas-review", "SKILL.md"],
   ["atlas-compact", "SKILL.md"]
 ];
+
+// The managed skill files a workspace installs, filtered by its managedSkills setting.
+export function managedSkillFilesFor(config) {
+  const enabled = new Set(enabledManagedSkills(config));
+  return managedSkillFiles.filter(([skillName]) => enabled.has(skillName));
+}
 
 export function defaultSetupSkillMd() {
   return readPackagedSkillFile("atlas-setup/SKILL.md");

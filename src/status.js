@@ -3,7 +3,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { normalizePath, resolveArtifactPath, configPath } from "./config.js";
+import { isPathEnabled, normalizePath, resolveArtifactPath, configPath } from "./config.js";
 import {
   classifyFindings,
   collectDoctorFindings,
@@ -226,7 +226,8 @@ async function collectArtifactSummaries(repoRoot, config, io, artifactGitDates) 
 }
 
 async function collectArtifactSummary(repoRoot, config, definition, io, artifactGitDates) {
-  const paths = definition.pathKeys.map((key) => normalizePath(resolveArtifactPath(config, key)));
+  const enabledKeys = definition.pathKeys.filter((key) => isPathEnabled(config, key));
+  const paths = enabledKeys.map((key) => normalizePath(resolveArtifactPath(config, key)));
   const byPath = new Map();
 
   for (const artifactPath of paths) {
@@ -252,6 +253,7 @@ async function collectArtifactSummary(repoRoot, config, definition, io, artifact
 
   return {
     label: definition.label,
+    disabled: enabledKeys.length === 0,
     paths,
     fileCount: files.length,
     oldestDate: oldest?.date ?? null,
@@ -434,7 +436,9 @@ function emptyContextBudgets() {
 
 async function collectArtifactGitDates(repoRoot, config, io) {
   const paths = artifactDefinitions.flatMap((definition) =>
-    definition.pathKeys.map((key) => normalizePath(resolveArtifactPath(config, key))));
+    definition.pathKeys
+      .filter((key) => isPathEnabled(config, key))
+      .map((key) => normalizePath(resolveArtifactPath(config, key))));
   return gitLastCommitDates(repoRoot, paths, io);
 }
 
@@ -533,6 +537,9 @@ function dateOnly(date) {
 }
 
 function formatArtifactSummary(artifact) {
+  if (artifact.disabled) {
+    return `  ${artifact.label}: disabled`;
+  }
   return `  ${artifact.label}: ${formatCount(artifact.fileCount, "file")} (${formatDateRange(artifact)})`;
 }
 

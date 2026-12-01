@@ -72,5 +72,5 @@ Apply approved edits only. Preserve the AGENTS.md managed block, user rules, com
 ## Boundaries
 
 - Missing or thin context (empty vocabulary, empty memory, setup pending) → the `atlas-setup` skill.
-- Reviews, gates, and verdicts on AI tools and changes → the `atlas-review` skill.
+- Reviews, gates, and verdicts on AI tools and changes → the `atlas-review` skill, when the workspace enables it.
 - Workspace structure, managed skills, and config → the Atlas CLI (`init`, `doctor --fix`).

@@ -52,6 +52,7 @@ If the current directory is not a git repository, stop and ask the user to run t
    - existing legacy docs already in the repo (ADRs, changelogs, design notes, wikis)
 
    Keep the backfill bounded: do not read the whole history or every document, and note explicitly what was skipped. Treat mined facts as candidates to confirm, not established truths.
+
 4. Infer only obvious facts from code. Route missing product, domain, ownership, and workflow details into the Context Gap Interview instead of guessing.
 5. Mark unknowns explicitly instead of inventing facts.
 
@@ -60,7 +61,7 @@ If the current directory is not a git repository, stop and ask the user to run t
 Do not ask the user to pick a template name from a list. Detect the fit, show the moves, and confirm:
 
 1. Inspect which conventional `docs/*` folders actually exist in the repository.
-2. Map them to template `pathAliases`. The templates are `standard, app, library, monorepo, agency` (the CLI's `getTemplateNames()`); they differ only in which conventional `docs/*` folders map into the workspace tree, so the labels stay but the moves are the interface.
+2. Map them to template `pathAliases`. The templates are `standard, app, library, monorepo, agency, minimal` (the CLI's `getTemplateNames()`). The first five differ only in which conventional `docs/*` folders map into the workspace tree, so the labels stay but the moves are the interface. `minimal` disables the plans, research, decisions, ADR and results paths (set to `null` in config) and installs only the setup and compact skills; with it, skip the mapping and do not create those directories.
 3. Propose the merge as the concrete file moves that would happen — for example `docs/adrs/* → <root>/decisions/adrs/` — and name the template label those moves correspond to.
 4. Confirm with the user before applying. Apply by setting the config's `template` field and merging that template's `pathAliases`. Do not invent new artifact roots.
 5. Re-run `npx --yes @blazity-atlas/core@latest doctor` afterward and continue only when no fixable or manual findings remain.
@@ -111,7 +112,7 @@ Resolve every path through the config from Phase 2 — never hardcode `.ai/`.
   - recurring pitfalls -> `memory/lessons.md`, only when proven and non-obvious;
   - branch/release workflow -> `AGENTS.md` and/or `memory/stack.md`;
   - external systems -> `memory/architecture.md` when they affect architecture, or `memory/product.md` when they are product-facing;
-  - durable tradeoffs or accepted decisions -> `decisions/adrs`.
+  - durable tradeoffs or accepted decisions -> `decisions/adrs` when that path is enabled, otherwise `memory/architecture.md`.
 - Do not persist personal names, private schedules, internal-only references, absolute local paths, secrets, PII, task-only assumptions, or transient status in durable artifacts.
 - Depersonalize everything durable: record needs, decisions, and reasons — never individuals or internal process. Write "memory was needed to persist context across runs", not "<name> wanted memory". Keep personal names, private schedules, internal-only references, and absolute local paths out of workspace artifacts.
 
@@ -123,7 +124,7 @@ Resolve every path through the config from Phase 2 — never hardcode `.ai/`.
 4. Suggest a commit of the setup result.
 5. Offer one first-value proof: answer one nontrivial question about the repository using only workspace content — in a fresh agent context (spawn a subagent restricted to AGENTS.md and the workspace when available; otherwise quote the exact workspace passages used). Cite the files the answer came from. The same context window that just wrote the files does not count as proof.
 
-After setup completes, reviews of AI tools and AI-assisted changes run through the sibling `atlas-review` skill.
+After setup completes, reviews of AI tools and AI-assisted changes run through the sibling `atlas-review` skill when the workspace enables it (`managedSkills` in config).
 
 ## Phase 7 — Customization Offer
 

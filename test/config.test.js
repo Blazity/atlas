@@ -25,7 +25,7 @@ test("creates the default config with root-relative paths and aliases", () => {
 });
 
 test("creates deterministic configs for supported templates", () => {
-  assert.deepEqual(getTemplateNames(), ["standard", "library", "app", "monorepo", "agency"]);
+  assert.deepEqual(getTemplateNames(), ["standard", "library", "app", "monorepo", "agency", "minimal"]);
 
   const app = createConfigForTemplate("app");
   const monorepo = createConfigForTemplate("monorepo");
@@ -36,6 +36,64 @@ test("creates deterministic configs for supported templates", () => {
   assert.equal(monorepo.template, "monorepo");
   assert.equal(monorepo.pathAliases["docs/packages"], "research");
   assert.throws(() => createConfigForTemplate("unknown"), /Unknown Atlas template: unknown/);
+});
+
+test("the minimal template disables planning paths, drops their aliases, and skips atlas-review", () => {
+  const minimal = createConfigForTemplate("minimal");
+
+  assert.equal(minimal.template, "minimal");
+  for (const key of ["plans", "research", "decisions", "adrs", "results"]) {
+    assert.equal(minimal.paths[key], null);
+  }
+  assert.equal(minimal.paths.memory, "memory");
+  assert.equal(minimal.paths.language, "LANGUAGE.md");
+  assert.equal(minimal.paths.skills, "skills");
+  assert.deepEqual(minimal.pathAliases, {});
+  assert.deepEqual(minimal.managedSkills, ["atlas-setup", "atlas-compact"]);
+  assert.deepEqual(validateConfig(minimal), { valid: true, errors: [] });
+  assert.throws(() => resolveArtifactPath(minimal, "plans"), /paths\.plans is disabled/);
+});
+
+test("templates other than minimal keep every path and skill", () => {
+  const standard = createConfigForTemplate("standard");
+
+  assert.equal(standard.managedSkills, undefined);
+  assert.equal(standard.paths.results, "results");
+});
+
+test("validateConfig accepts null only for optional artifact paths", () => {
+  const disabledPlans = createDefaultConfig();
+  disabledPlans.paths.plans = null;
+  delete disabledPlans.pathAliases["docs/plans"];
+  assert.deepEqual(validateConfig(disabledPlans), { valid: true, errors: [] });
+
+  const disabledMemory = createDefaultConfig();
+  disabledMemory.paths.memory = null;
+  assert(validateConfig(disabledMemory).errors.includes("paths.memory must be a non-empty string"));
+
+  const missingResults = createDefaultConfig();
+  delete missingResults.paths.results;
+  assert(validateConfig(missingResults).errors.includes("paths.results must be a non-empty string, or null to disable it"));
+});
+
+test("validateConfig rejects aliases that point at a disabled path", () => {
+  const config = createDefaultConfig();
+  config.paths.plans = null;
+
+  assert(validateConfig(config).errors.includes("pathAliases.docs/plans points to paths.plans, which is disabled"));
+});
+
+test("validateConfig checks managedSkills", () => {
+  const config = createDefaultConfig();
+
+  config.managedSkills = ["atlas-setup"];
+  assert.equal(validateConfig(config).valid, true);
+  config.managedSkills = "atlas-setup";
+  assert.equal(validateConfig(config).valid, false);
+  config.managedSkills = ["atlas-unknown"];
+  assert(validateConfig(config).errors.some((error) => error.startsWith("managedSkills must only contain")));
+  config.managedSkills = ["atlas-setup", "atlas-setup"];
+  assert(validateConfig(config).errors.includes("managedSkills must not repeat a skill"));
 });
 
 test("validates required config fields", () => {

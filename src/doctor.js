@@ -5,6 +5,8 @@ import { applyAction } from "./actions.js";
 import {
   configPath,
   createConfigForTemplate,
+  enabledManagedSkills,
+  isPathEnabled,
   normalizePath,
   resolveAliasDestination,
   resolveArtifactPath,
@@ -20,7 +22,7 @@ import {
   readLockfile,
   sha256
 } from "./lockfile.js";
-import { applyManagedBlock, inspectManagedBlock } from "./managed-blocks.js";
+import { applyManagedBlock, inspectManagedBlock, managedBlockBody } from "./managed-blocks.js";
 import { fileExists, readTextIfExists, repoPath, writeText } from "./repo.js";
 import { compareVersions, packageVersion, parseVersion } from "./version.js";
 import {
@@ -34,7 +36,7 @@ import {
   defaultSetupSkillMd,
   defaultMemoryReadme,
   managedBlockId,
-  managedSkillFiles,
+  managedSkillFilesFor,
   packagedSkillFileContent
 } from "./templates.js";
 
@@ -195,7 +197,7 @@ export async function adoptSkills(repoRoot) {
   const adopted = [];
   const files = {};
 
-  for (const [skillName, fileName] of managedSkillFiles) {
+  for (const [skillName, fileName] of managedSkillFilesFor(loaded.config)) {
     const relativePath = managedFileRelativePath(loaded.config, skillName, fileName);
     const current = await readTextIfExists(repoPath(repoRoot, relativePath));
     if (current === null) {
@@ -272,7 +274,8 @@ async function addRootPointerFindings(repoRoot, root, findings) {
 }
 
 async function addRequiredArtifactFindings(repoRoot, config, findings) {
-  const directoryKeys = ["memory", "plans", "research", "decisions", "adrs", "results", "skills"];
+  const directoryKeys = ["memory", "plans", "research", "decisions", "adrs", "results", "skills"]
+    .filter((key) => isPathEnabled(config, key));
   for (const key of directoryKeys) {
     const relativePath = resolveArtifactPath(config, key);
     const absolutePath = repoPath(repoRoot, relativePath);
@@ -316,7 +319,7 @@ async function addRequiredArtifactFindings(repoRoot, config, findings) {
 }
 
 async function addGitkeepFindings(repoRoot, config, findings) {
-  for (const key of gitkeepDirectoryKeys) {
+  for (const key of gitkeepDirectoryKeys.filter((candidate) => isPathEnabled(config, candidate))) {
     const relativePath = resolveArtifactPath(config, key);
     const absolutePath = repoPath(repoRoot, relativePath);
     const kind = await getPathKind(absolutePath);
@@ -381,43 +384,51 @@ async function addLegacySkillMigrationFindings(repoRoot, config, findings) {
   }
 }
 
-async function addMaintenanceSkillFindings(repoRoot, config, findings, driftOptions) {
-  await addManagedSkillFileFinding(repoRoot, config, findings, {
-    ...driftOptions,
+// One entry per managed skill file; a file is checked only when its skill is
+// enabled in the workspace config (managedSkills).
+const maintenanceSkillChecks = [
+  {
     skillName: "atlas-setup",
     fileName: "SKILL.md",
-    content: defaultSetupSkillMd(),
+    content: defaultSetupSkillMd,
     missingCode: "missing-setup-skill",
     staleCode: "stale-setup-skill",
     description: "setup skill"
-  });
-  await addManagedSkillFileFinding(repoRoot, config, findings, {
-    ...driftOptions,
+  },
+  {
     skillName: "atlas-setup",
     fileName: "customization.md",
-    content: defaultCustomizationMd(),
+    content: defaultCustomizationMd,
     missingCode: "missing-customization-instructions",
     staleCode: "stale-customization-instructions",
     description: "setup customization instructions"
-  });
-  await addManagedSkillFileFinding(repoRoot, config, findings, {
-    ...driftOptions,
+  },
+  {
     skillName: "atlas-review",
     fileName: "SKILL.md",
-    content: defaultReviewSkillMd(),
+    content: defaultReviewSkillMd,
     missingCode: "missing-review-skill",
     staleCode: "stale-review-skill",
     description: "review skill"
-  });
-  await addManagedSkillFileFinding(repoRoot, config, findings, {
-    ...driftOptions,
+  },
+  {
     skillName: "atlas-compact",
     fileName: "SKILL.md",
-    content: defaultCompactSkillMd(),
+    content: defaultCompactSkillMd,
     missingCode: "missing-compact-skill",
     staleCode: "stale-compact-skill",
     description: "compact skill"
-  });
+  }
+];
+
+async function addMaintenanceSkillFindings(repoRoot, config, findings, driftOptions) {
+  const enabled = new Set(enabledManagedSkills(config));
+  for (const { content, ...check } of maintenanceSkillChecks) {
+    if (!enabled.has(check.skillName)) {
+      continue;
+    }
+    await addManagedSkillFileFinding(repoRoot, config, findings, { ...driftOptions, ...check, content: content() });
+  }
 }
 
 async function addManagedSkillFileFinding(repoRoot, config, findings, options) {
@@ -505,7 +516,11 @@ async function addManagedFileFindings(repoRoot, root, findings) {
     ? applyManagedBlock("# Project AI Instructions\n", managedBlockId, agentManagedBlock(root))
     : applyManagedBlock(currentAgents, managedBlockId, agentManagedBlock(root));
 
-  if (currentAgents !== nextAgents) {
+  // Compare block bodies, so a block reformatted only by blank lines around its
+  // markers (older Atlas output, or a Markdown formatter) does not count as stale.
+  const bodyMatches = currentAgents !== null
+    && managedBlockBody(currentAgents, managedBlockId) === agentManagedBlock(root).trim();
+  if (!bodyMatches && currentAgents !== nextAgents) {
     const blockExists = currentAgents !== null && inspectManagedBlock(currentAgents, managedBlockId).state === "present";
     const code = blockExists ? "stale-managed-block" : "missing-managed-block";
     const message = blockExists

@@ -1,8 +1,12 @@
+// Blank lines inside the markers keep the block stable under Markdown formatters
+// such as Prettier, which insert them around HTML comments.
 export function applyManagedBlock(content, id, body) {
-  const normalizedBody = body.trimEnd();
+  const normalizedBody = body.trim();
   const block = [
     `<!-- BEGIN ATLAS: ${id} -->`,
+    "",
     normalizedBody,
+    "",
     `<!-- END ATLAS: ${id} -->`
   ].join("\n");
   const pattern = managedBlockPattern(id);
@@ -13,6 +17,19 @@ export function applyManagedBlock(content, id, body) {
 
   const prefix = content.trimEnd();
   return `${prefix}${prefix ? "\n\n" : ""}${block}\n`;
+}
+
+// The block's body without the surrounding blank lines, or null when the block
+// is absent. Comparing bodies accepts blocks written with or without blank lines.
+export function managedBlockBody(content, id) {
+  const match = content.match(managedBlockPattern(id));
+  if (!match) {
+    return null;
+  }
+  return match[0]
+    .replace(/^<!-- BEGIN (?:AI-HARNESS|ATLAS): [^>]*-->/u, "")
+    .replace(/<!-- END (?:AI-HARNESS|ATLAS): [^>]*-->$/u, "")
+    .trim();
 }
 
 export function hasManagedBlock(content, id) {

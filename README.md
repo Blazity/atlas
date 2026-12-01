@@ -79,6 +79,12 @@ This repository runs on Atlas. Its own workspace is the demo:
 
 If your repo already keeps docs in conventional places (`docs/adrs`, `docs/specs`, …), Atlas maps them into the workspace through config-driven `pathAliases` instead of inventing a parallel documentation system — `doctor --fix` performs the moves, and the config keeps routing future writes.
 
+## Lean workspaces
+
+The planning and review workflow is optional. `atlas init --template minimal` scaffolds only memory, vocabulary, the `AGENTS.md` block and the setup and compact skills; the plans, research, decisions, ADR and results paths are set to `null` in `.ai/config.json`, and `atlas-review` is not installed. Doctor treats a `null` path as disabled: it neither requires nor recreates it.
+
+Any workspace can do the same selectively. Set individual paths to `null`, and list the skills to keep in `managedSkills` (for example `["atlas-setup", "atlas-compact"]`). Without `managedSkills`, all three managed skills stay installed.
+
 ## Workspace status
 
 `atlas status` is the read-only dashboard for the same workspace. It recomputes doctor health without applying fixes, inventories configured artifacts, reports memory freshness, compresses context-size risk to over-threshold files, and shows the newest review verdict. It always exits `0`; use `doctor` when you need a gate. `status --json` emits stable top-level keys: `initialized`, `identity`, `health`, `artifacts`, `memoryFreshness`, `contextBudgets`, and `lastReviewVerdict`. When `initialized` is `false`, the payload also includes `message` and `initCommand`. `health.classification` is one of `clean`, `fixable`, `manual`, or `not-initialized`.

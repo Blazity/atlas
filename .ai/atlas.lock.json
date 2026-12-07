@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "atlasVersion": "0.5.0",
+  "atlasVersion": "0.6.0",
   "files": {
     ".ai/skills/atlas-compact/SKILL.md": {
       "sha256": "f6095253477d986fd466a5353a7b80222435e8e808692087f0c9251c92ce4bb3",

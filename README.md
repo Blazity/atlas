@@ -97,7 +97,7 @@ Atlas status
 Identity:
   Template: library
   Workspace root: .ai
-  Atlas version: 0.5.0 (CLI 0.5.0, current)
+  Atlas version: 0.6.0 (CLI 0.6.0, current)
   Setup state: configured
 
 Health:
@@ -129,7 +129,7 @@ Last Review Verdict:
 
 ```yaml
 - name: Atlas structural gate
-  run: npx --yes @blazity-atlas/core@0.5.0 doctor   # pin the version your workspace was scaffolded with
+  run: npx --yes @blazity-atlas/core@0.6.0 doctor   # pin the version your workspace was scaffolded with
 ```
 
 The exit codes are a frozen contract:

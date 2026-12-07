@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
 ### Added
 
+- `atlas status`: a read-only dashboard of the workspace (identity, setup
+  state, artifact paths and counts), with `--json`. It always exits 0.
 - `paths.plans`, `research`, `decisions`, `adrs` and `results` accept `null`
   to disable them. Doctor neither requires nor creates a disabled path,
   `status` reports it as disabled, and an alias pointing at a disabled path is

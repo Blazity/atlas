@@ -123,3 +123,21 @@ test("code spans use matching backtick runs and cannot hide adjacent links", asy
   assert.match(links[3].message, /README\.md:5.*fourth\.md/);
   assert.match(links[4].message, /README\.md:6.*fifth\.md/);
 });
+
+test("escaped backticks are literal outside code and cannot escape its closing delimiter", async (t) => {
+  const cwd = await workspace(t);
+  const escape = "\\";
+  const tick = "`";
+  const lines = [
+    escape + tick + "[Visible](guide.md)" + escape + tick,
+    escape.repeat(2) + tick + "[Example](ignored.md)" + tick,
+    tick + "[Example](ignored.md)" + escape + tick + " [Visible](after.md)",
+    escape + tick + tick + "[Example](ignored.md)" + tick + " [Visible](last.md)"
+  ];
+  await writeFile(path.join(cwd, ".team/memory/README.md"), lines.join("\n\n"));
+  const links = await brokenLinks(cwd);
+  assert.equal(links.length, 3);
+  assert.match(links[0].message, /README\.md:1.*guide\.md/);
+  assert.match(links[1].message, /README\.md:5.*after\.md/);
+  assert.match(links[2].message, /README\.md:7.*last\.md/);
+});

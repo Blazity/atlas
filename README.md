@@ -79,6 +79,21 @@ This repository runs on Atlas. Its own workspace is the demo:
 
 If your repo already keeps docs in conventional places (`docs/adrs`, `docs/specs`, …), Atlas maps them into the workspace through config-driven `pathAliases` instead of inventing a parallel documentation system — `doctor --fix` performs the moves, and the config keeps routing future writes.
 
+## Checking project decisions
+
+Plain Markdown needs no extra fields. To track a decision, add an Atlas comment immediately below its heading in a configured memory file.
+
+```markdown
+## Keep the health probe available
+<!-- atlas: id=health-probe verified=2026-07-07 cites=src/health.js,test/health.test.js -->
+
+Our deployment checks this path before routing traffic.
+```
+
+All fields are optional. Use repository-relative paths separated by commas without spaces. A retired entry can point to its replacement with `superseded-by=other-id`. Keep that id unique across the workspace.
+
+Doctor reports missing citations, invalid dates, entries last verified more than 90 calendar days ago (UTC), duplicate ids, identical active text and broken or circular replacement links. These are local advisories. They never change the exit code, rewrite notes or send them elsewhere. A file's presence alone cannot establish that a decision still holds.
+
 ## Lean workspaces
 
 The planning and review workflow is optional. `atlas init --template minimal` scaffolds only memory, vocabulary, the `AGENTS.md` block and the setup and compact skills; the plans, research, decisions, ADR and results paths are set to `null` in `.ai/config.json`, and `atlas-review` is not installed. Doctor treats a `null` path as disabled: it neither requires nor recreates it.

@@ -33,12 +33,14 @@ export async function analyzeContextSizes(repoRoot, config, options = {}) {
     try {
       content = await readContextFile(repoRoot, candidate.relativePath);
     } catch {
+      if (candidate.category === "memory") options.onMemoryFile?.(candidate.relativePath, null);
       continue;
     }
     if (typeof content !== "string") {
       continue;
     }
 
+    if (candidate.category === "memory") options.onMemoryFile?.(candidate.relativePath, content);
     entries.push(classifySize({
       ...candidate,
       characterCount: content.length,

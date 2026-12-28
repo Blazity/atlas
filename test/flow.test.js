@@ -8,14 +8,23 @@ import { planTreeLines, renderNextStepText, runInteractiveInit, summarizeDoctorP
 import { applyFixes, finalizeWorkspaceMetadata } from "../src/doctor.js";
 import { buildPlan } from "../src/plan.js";
 import { initNextStepText, setupHandoffPrompt } from "../src/templates.js";
-import { createGitRepo } from "./helpers/git.js";
+import { commitAll, createGitRepo } from "./helpers/git.js";
 
 // Clack's cancel symbol is module-private and its prompts need a real TTY, so the
 // io seam carries isCancel and tests substitute their own sentinel for Ctrl-C.
 const CANCEL = Symbol("atlas-test:cancel");
 
 function makeIo(overrides = {}) {
+  // Keep the terminal and spinner timers out of the test runner's output channel.
+  const noop = () => {};
   return {
+    stdout: { write: noop },
+    intro: noop,
+    outro: noop,
+    note: noop,
+    cancel: noop,
+    log: { error: noop, warn: noop, success: noop },
+    spinner: () => ({ start: noop, stop: noop }),
     isCancel: (value) => value === CANCEL,
     text: () => {
       throw new Error("unexpected text prompt");
@@ -431,5 +440,29 @@ test("a failed agent spawn is reported gracefully and init still exits 0", async
 
     assert.equal(exitCode, 0);
     await stat(path.join(dir, ".ai/config.json"));
+  });
+});
+
+test("interactive init previews the alias change and preserves config on cancellation", async () => {
+  await withTempRepo(async (cwd) => {
+    await applyFixes((await buildPlan(cwd)).fixable);
+    await finalizeWorkspaceMetadata(cwd);
+    const file = path.join(cwd, ".ai/config.json");
+    const config = JSON.parse(await readFile(file, "utf8"));
+    config.atlasVersion = "0.3.0";
+    config.pathAliases = { "docs/superpowers/plans": "plans" };
+    const original = JSON.stringify(config, null, 2) + "\n";
+    await writeFile(file, original);
+    await commitAll(cwd);
+    const notes = [];
+    const io = makeIo({
+      note: (body) => notes.push(body),
+      confirm: async () => {
+        assert.match(notes.join("\n"), /docs\/superpowers\/plans to docs\/plans/);
+        return CANCEL;
+      }
+    });
+    assert.equal(await runInteractiveInit({ cwd, color: false, io }), 130);
+    assert.equal(await readFile(file, "utf8"), original);
   });
 });

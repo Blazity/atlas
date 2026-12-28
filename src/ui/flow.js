@@ -51,19 +51,23 @@ export function summarizeDoctorPass(findings) {
 
 export async function runInteractiveInit({ cwd, templateName = "standard", color = true, force = false, here = false, root, io = {} }) {
   // The io seam lets tests drive prompts and agent launches without a TTY.
-  const ui = { isCancel, cancel, text, confirm, select, detectAgents, launchAgent, gitInit, ...io };
+  const ui = {
+    isCancel, cancel, text, confirm, select, detectAgents, launchAgent, gitInit,
+    stdout: process.stdout, intro, note, log, outro, spinner,
+    ...io
+  };
 
-  await animateLogo(process.stdout, { color });
+  await animateLogo(ui.stdout, { color });
   const theme = makeTheme({ color });
-  process.stdout.write(`${theme.dim("the agentic repo standard")}\n\n`);
+  ui.stdout.write(`${theme.dim("the agentic repo standard")}\n\n`);
 
-  intro("atlas init");
+  ui.intro("atlas init");
 
   const inRepo = await isGitRepo(cwd);
   if (inRepo && !here) {
     const location = await isRepoSubdirectory(cwd);
     if (location.subdirectory) {
-      note(`This directory is inside ${location.toplevel}.`, "repository root");
+      ui.note(`This directory is inside ${location.toplevel}.`, "repository root");
       const proceed = await ui.confirm({ message: "Scaffold a nested workspace here instead of at the root?", initialValue: false });
       if (ui.isCancel(proceed)) {
         ui.cancel("Cancelled. Nothing written.");
@@ -83,7 +87,7 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
   }
 
   if (!inRepo) {
-    note("Atlas needs a git repository to scaffold into.", "no git repository");
+    ui.note("Atlas needs a git repository to scaffold into.", "no git repository");
     const initRepo = await ui.confirm({ message: "Initialize a git repository here?", initialValue: false });
     if (ui.isCancel(initRepo)) {
       ui.cancel("Cancelled. Nothing written.");
@@ -99,34 +103,34 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
       ui.cancel(`Could not initialize a git repository: ${error?.message ?? error}. No Atlas files written.`);
       return 2;
     }
-    log.success("Initialized empty git repository.");
+    ui.log.success("Initialized empty git repository.");
   }
 
   const noWrites = inRepo ? "Nothing written." : "Git repository initialized. No Atlas files written.";
 
-  const scan = spinner();
+  const scan = ui.spinner();
   scan.start("scanning repository…");
   const plan = await buildPlan(cwd, { templateName, root: workspaceRoot });
   scan.stop("Repository scanned");
 
   if (plan.conflicts.length > 0) {
     for (const conflict of plan.conflicts) {
-      log.error(`[${conflict.code}] ${conflict.message}`);
+      ui.log.error(`[${conflict.code}] ${conflict.message}`);
     }
     ui.cancel(`Manual conflicts must be resolved before Atlas can write. ${noWrites}`);
     return 2;
   }
 
   if (plan.actions.length === 0) {
-    note("Already up to date — nothing to write.", "atlas");
-    outro(renderNextStepText(plan.root, { color }));
+    ui.note("Already up to date. Nothing to write.", "atlas");
+    ui.outro(renderNextStepText(plan.root, { color }));
     return 0;
   }
 
   if (!force) {
     const status = await gitStatus(cwd);
     if (status) {
-      note("Your git worktree has uncommitted changes.", "dirty worktree");
+      ui.note("Your git worktree has uncommitted changes.", "dirty worktree");
       const proceed = await ui.confirm({ message: "Write Atlas files anyway?", initialValue: false });
       if (ui.isCancel(proceed)) {
         ui.cancel(`Cancelled. ${noWrites}`);
@@ -139,7 +143,7 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
     }
   }
 
-  note(planTreeLines(plan, { color }).join("\n"), `${plan.root}/ workspace · template ${plan.templateName}`);
+  ui.note(planTreeLines(plan, { color }).join("\n"), `${plan.root}/ workspace · template ${plan.templateName}`);
 
   const ok = await ui.confirm({ message: `Write ${plan.actions.length} files to ${plan.root}/?`, initialValue: true });
   if (ui.isCancel(ok)) {
@@ -151,22 +155,22 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
     return 0;
   }
 
-  const write = spinner();
+  const write = ui.spinner();
   write.start(`writing ${plan.actions.length} files…`);
   await applyFixes(plan.fixable);
   await finalizeWorkspaceMetadata(cwd);
   write.stop(`Workspace written to ${plan.root}/ · ${plan.actions.length} files`);
 
-  const doctor = spinner();
+  const doctor = ui.spinner();
   doctor.start("running doctor…");
   const verdict = summarizeDoctorPass(await collectDoctorFindings(cwd, { root: plan.root }));
   doctor.stop(verdict.summary);
   for (const finding of verdict.remaining) {
-    const report = findingSeverity(finding) === "manual" ? log.error : log.warn;
+    const report = findingSeverity(finding) === "manual" ? ui.log.error : ui.log.warn;
     report(`[${finding.code}] ${finding.message}`);
   }
 
-  outro(renderNextStepText(plan.root, { color }));
+  ui.outro(renderNextStepText(plan.root, { color }));
 
   await offerAgentLaunch(ui, plan.root);
   return 0;
@@ -219,9 +223,9 @@ async function offerAgentLaunch(ui, root) {
   const agent = agents.find((entry) => entry.name === choice);
   const result = await ui.launchAgent(agent, setupHandoffPrompt(root));
   if (result.error) {
-    log.warn(`Could not launch ${agent.name}: ${result.error.message} — paste the prompt above instead.`);
+    ui.log.warn(`Could not launch ${agent.name}: ${result.error.message}. Paste the prompt above instead.`);
   } else if (result.code !== 0) {
-    log.warn(`${agent.name} exited with ${result.code === null ? `signal ${result.signal}` : `code ${result.code}`}.`);
+    ui.log.warn(`${agent.name} exited with ${result.code === null ? `signal ${result.signal}` : `code ${result.code}`}.`);
   }
 }
 

@@ -15,7 +15,8 @@ export function agentManagedBlock(root = ".ai") {
     "## Atlas Artifact Paths",
     "",
     `${configReference} is the source of truth for AI artifact locations in this repository.`,
-    `Before changing code, read the memory directory (\`paths.memory\`) and the vocabulary file (\`paths.language\`) listed in ${configReference}: they hold the project's product, architecture and stack facts and its canonical terms.`,
+    "Start with the index in `paths.memory` (README.md). Read the entries and vocabulary (`paths.language`) relevant to the task. Check existing files if the index is incomplete.",
+    "Use the linked check for the behavior you change, within the permissions for the task. Update it alongside intentional changes. Report unexpected differences before revising expectations.",
     "Before writing memory, vocabulary, skill outputs, or any plans, research, decisions, ADRs or results the config enables, resolve the destination through `artifactRoot`, `paths`, and `pathAliases`. A path set to `null` is disabled: do not create it.",
     `If an imported skill, template, or instruction mentions a different path, map it through ${configReference} before reading or writing files.`,
     `Do not create new documentation roots unless ${configReference} explicitly allows them.`,
@@ -50,11 +51,12 @@ export function defaultMemoryReadme() {
   return [
     "# AI Memory",
     "",
-    "Stable product, architecture, stack, and lessons memory for AI agents.",
-    "Keep volatile task status in the issue tracker, not here.",
+    "Link to the decisions and checks a new contributor would otherwise miss.",
+    "Keep one current entry per decision with its reason and a reference to the code or test.",
+    "Keep task status in the issue tracker.",
     "",
-    "Good entry: \"Payments run through an adapter because the provider API changed twice.\"",
-    "Weak entry: \"Payments were discussed.\" Record needs, decisions, and reasons."
+    "Good entry: Retry a payment with the original request ID to prevent duplicate charges. See the payment retry test.",
+    "Weak entry: We discussed payments."
   ].join("\n");
 }
 
@@ -63,6 +65,7 @@ export function defaultMemoryReadme() {
 export const managedSkillFiles = [
   ["atlas-setup", "SKILL.md"],
   ["atlas-setup", "customization.md"],
+  ["atlas-setup", "verification.md"],
   ["atlas-review", "SKILL.md"],
   ["atlas-compact", "SKILL.md"]
 ];
@@ -79,6 +82,10 @@ export function defaultSetupSkillMd() {
 
 export function defaultCustomizationMd() {
   return readPackagedSkillFile("atlas-setup/customization.md");
+}
+
+export function defaultVerificationMd() {
+  return readPackagedSkillFile("atlas-setup/verification.md");
 }
 
 export function defaultReviewSkillMd() {
@@ -102,9 +109,9 @@ export function setupHandoffPrompt(root = ".ai") {
   const setupSkillPath = normalizePath(path.join(root, "skills", "atlas-setup", "SKILL.md"));
   return [
     `Read ${setupSkillPath} and follow it to finish the Atlas setup on`,
-    "this repository: inspect the repo, confirm or refine the template,",
-    "ask concrete missing-context questions, and fill AGENTS.md and",
-    "the workspace memory files."
+    "this repository. Inspect the project and show how to verify one",
+    "real workflow. Ask concrete missing-context questions only when",
+    "the answer changes the work."
   ].join("\n");
 }
 

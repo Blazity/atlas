@@ -159,7 +159,8 @@ test("init writes a lockfile with baselines for every managed skill file", async
       ".ai/skills/atlas-compact/SKILL.md",
       ".ai/skills/atlas-review/SKILL.md",
       ".ai/skills/atlas-setup/SKILL.md",
-      ".ai/skills/atlas-setup/customization.md"
+      ".ai/skills/atlas-setup/customization.md",
+      ".ai/skills/atlas-setup/verification.md"
     ]);
     assert.equal(lock.files[setupSkillPath].sha256, sha256(skill));
   });
@@ -178,7 +179,7 @@ test("a missing lockfile on an initialized workspace is fixable", async () => {
     const fix = await runCli(["doctor", "--fix"], { cwd: directory });
     assert.equal(fix.exitCode, 0);
     const lock = await readLock(directory);
-    assert.equal(Object.keys(lock.files).length, 4);
+    assert.equal(Object.keys(lock.files).length, 5);
   });
 });
 

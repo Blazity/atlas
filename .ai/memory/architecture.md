@@ -18,7 +18,7 @@ The CLI owns deterministic structure (scaffolding, path repair, symlink repair, 
 
 ## Managed skills
 
-The managed skills (atlas-setup, atlas-review) are managed files: doctor byte-compares them against the packaged versions and `doctor --fix` restores any drift. Legacy installs under skills/setup and skills/review are migrated by fixable move findings; a legacy directory that collides with the new one is only reported as an advisory, never auto-deleted.
+The [managed file manifest](../../src/templates.js) covers setup, review and compact. Doctor uses [lockfile baselines](../decisions/adrs/0004-customization-aware-managed-skill-updates.md) to update untouched files and preserve local edits. Project verification skills live beside the managed skills and stay outside that manifest. Even a reset of managed files must preserve the project checks.
 
 ## Agent launcher
 

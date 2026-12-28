@@ -37,6 +37,7 @@ import {
   defaultLanguageMd,
   defaultReviewSkillMd,
   defaultSetupSkillMd,
+  defaultVerificationMd,
   defaultMemoryReadme,
   managedBlockId,
   managedSkillFilesFor,
@@ -436,6 +437,14 @@ const maintenanceSkillChecks = [
     missingCode: "missing-customization-instructions",
     staleCode: "stale-customization-instructions",
     description: "setup customization instructions"
+  },
+  {
+    skillName: "atlas-setup",
+    fileName: "verification.md",
+    content: defaultVerificationMd,
+    missingCode: "missing-verification-instructions",
+    staleCode: "stale-verification-instructions",
+    description: "setup verification instructions"
   },
   {
     skillName: "atlas-review",

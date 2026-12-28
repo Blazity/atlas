@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The managed setup skill now starts with existing tests and can teach a new agent to repeat one local workflow. A new verification reference ships with setup. Project-specific skills remain outside Atlas repair and reset operations.
+- The instruction block points to the memory index so agents can load relevant decisions on demand. Review the block and setup skill updates with `atlas doctor` when upgrading.
+
 ## [0.6.0] - 2026-12-07
 
 ### Added

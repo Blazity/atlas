@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -7,7 +7,7 @@ import test from "node:test";
 import { runCli } from "../src/cli.js";
 import { agentManagedBlock } from "../src/templates.js";
 import { runStatus } from "../src/status.js";
-import { createGitRepo } from "./helpers/git.js";
+import { commitAll, createGitRepo } from "./helpers/git.js";
 
 async function withTempRepo(fn) {
   const directory = await mkdtemp(path.join(tmpdir(), "atlas-minimal-"));
@@ -47,6 +47,41 @@ test("init --template minimal creates no planning directories and no atlas-revie
 
     assert.equal(doctor.exitCode, 0);
     assert.match(doctor.stdout, /No issues found\./);
+  });
+});
+
+test("repair restores setup guidance and leaves the project's verification skill and index intact", async () => {
+  await withTempRepo(async (directory) => {
+    const cwd = directory;
+    const root = ".project";
+    const init = await runCli(["init", "--template", "minimal", "--root", root], { cwd });
+    assert.equal(init.exitCode, 0);
+    const guidance = path.join(cwd, root, "skills/atlas-setup/verification.md");
+    const packaged = await readFile(new URL("../skills/atlas-setup/verification.md", import.meta.url), "utf8");
+    assert.equal(await readFile(guidance, "utf8"), packaged);
+
+    const local = ".project/skills/verify-export/SKILL.md";
+    const recipe = "# Verify the export\n\nCompare the saved output with the preview.\n";
+    await mkdir(path.dirname(path.join(cwd, local)));
+    await writeFile(path.join(cwd, local), recipe);
+    const agents = path.join(cwd, "AGENTS.md");
+    const index = `${await readFile(agents, "utf8")}\n[Verify export](${local})\n`;
+    await writeFile(agents, index);
+    await rm(guidance);
+    await commitAll(cwd);
+
+    const before = await runCli(["doctor"], { cwd });
+    assert.equal(before.exitCode, 1);
+    assert.match(before.stdout, /missing-verification-instructions/);
+    const repair = await runCli(["doctor", "--fix", "--reset-skills"], { cwd });
+    assert.equal(repair.exitCode, 0);
+    assert.equal(await readFile(guidance, "utf8"), packaged);
+    assert.equal(await readFile(path.join(cwd, local), "utf8"), recipe);
+    assert.equal(await readFile(agents, "utf8"), index);
+    const lock = JSON.parse(await readFile(path.join(cwd, root, "atlas.lock.json"), "utf8"));
+    assert.ok(lock.files[".project/skills/atlas-setup/verification.md"]);
+    assert.equal(lock.files[local], undefined);
+    assert.equal(await exists(path.join(cwd, root, "plans")), false);
   });
 });
 

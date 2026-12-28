@@ -243,3 +243,28 @@ test("many independent decisions do not create duplicate advisories", async () =
   assert.equal(entries.length, 4000);
   assert.deepEqual(await memoryFindings(".", entries), []);
 });
+
+test("a vocabulary file stored in memory still gets one decision check", async () => {
+  await withTempRepo(async (cwd) => {
+    const config = await initConfiguredWorkspace(cwd);
+    config.paths.language = "memory/terms.md";
+    await writeFile(path.join(cwd, ".ai/config.json"), JSON.stringify(config));
+    await writeFile(path.join(cwd, ".ai/memory/terms.md"), "## Name\n<!-- atlas: cites=absent.md -->\n");
+    const result = await runCli(["doctor", "--json"], { cwd });
+    const broken = JSON.parse(result.stdout).findings.filter((f) => f.code === "broken-citation");
+    assert.equal(broken.length, 1);
+    assert.deepEqual(broken[0].details, [".ai/memory/terms.md:1", "missing: absent.md"]);
+  });
+});
+
+test("an empty metadata comment is valid and an unclosed one is malformed", async () => {
+  const entries = memoryEntries("notes.md", "## First\n<!-- atlas: -->\n## Second\n<!-- atlas: id=bad");
+  const findings = await memoryFindings(".", entries);
+  assert.deepEqual(findings.map((f) => f.details), [["notes.md:4"]]);
+});
+
+test("citations reject filesystem roots before path normalization", async () => {
+  const entries = memoryEntries("notes.md", "## Route\n<!-- atlas: cites=/,C:/ -->");
+  const findings = await memoryFindings(".", entries);
+  assert.deepEqual(findings.map((f) => f.details), [["notes.md:1", "missing: /", "missing: C:/"]]);
+});

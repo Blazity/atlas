@@ -35,8 +35,8 @@ export function memoryEntries(file, content) {
 
     const raw = /^\s*<!--\s*atlas:\s*(.*?)\s*-->\s*$/u.exec(comment)?.[1];
     const fields = new Map();
-    let malformed = !raw;
-    for (const token of raw?.split(/\s+/u) ?? []) {
+    let malformed = raw === undefined;
+    for (const token of raw?.match(/\S+/gu) ?? []) {
       const match = /^([a-z][a-z0-9-]*)=(.+)$/u.exec(token);
       if (!match || fields.has(match[1])) {
         malformed = true;
@@ -63,8 +63,9 @@ function verificationDate(value) {
 }
 
 async function missingCitation(root, cite) {
+  if (!cite || path.win32.isAbsolute(cite)) return true;
   const relative = path.posix.normalize(normalizePath(cite));
-  if (!cite || path.isAbsolute(relative) || relative === ".." || relative.startsWith("../")) return true;
+  if (relative === ".." || relative.startsWith("../")) return true;
   try {
     await stat(repoPath(root, relative));
     return false;

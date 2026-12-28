@@ -170,6 +170,14 @@ The workspace records how it was written, and `doctor` uses both records:
 
 Workspaces scaffolded before the lockfile existed classify old skill content as customized once — run `doctor --fix --reset-skills` after upgrading if you never customized the managed skills.
 
+### Editor schemas and legacy paths
+
+The package includes [the configuration schema](schema/config.schema.json) and [the managed file schema](schema/atlas-lock.schema.json). Point your editor at the files in the installed package to match its version. The CLI also checks normalized paths and aliases pointing to disabled directories.
+
+For workspaces created before 0.4.0 or without a version stamp, doctor recognizes two old default aliases. It proposes replacing `docs/superpowers/plans` with `docs/plans` and `docs/superpowers/specs` with `docs/specs`. A custom mapping or an existing, previously unmapped destination stays in place. Review the advisory before choosing a mapping by hand.
+
+Run `atlas doctor` to see the aliases and `atlas init --dry-run` to preview file changes. Both `atlas doctor --fix` and `atlas init` apply eligible changes and refresh the version stamp. Workspaces stamped 0.4.0 or later retain their configured aliases.
+
 ## Reviews that leave a verdict
 
 The second managed skill, `atlas-review`, walks AI-assisted work through five modes — Intake, Plan, Review, Gate, Postmortem — and writes its verdict (pass / conditional pass / fail, with evidence, risks, and an owner) into `.ai/results/`, where the next agent run and the next human can find it. A review that leaves no artifact doesn't count as a review.

@@ -2,6 +2,7 @@ import { lstat, mkdir, readdir, readFile, readlink, stat } from "node:fs/promise
 import path from "node:path";
 
 import { applyAction } from "./actions.js";
+import { occupiedAliases, planConfigMigrations } from "./migrations.js";
 import {
   configPath,
   createConfigForTemplate,
@@ -144,6 +145,10 @@ export async function collectDoctorFindings(repoRoot, options = {}) {
   await addSkillLinkFindings(repoRoot, config, findings);
   await addPlaceholderFindings(repoRoot, config, findings);
   await addAliasFindings(repoRoot, config, findings);
+  // Finish moves governed by the existing aliases before writing new ones.
+  if (loaded.exists) {
+    await addConfigMigrationFindings(repoRoot, root, config, findings);
+  }
   await addSemanticHealthFindings(repoRoot, config, findings);
   await addContextSizeFindings(repoRoot, config, findings, options.diagnostics);
 
@@ -213,6 +218,25 @@ export async function adoptSkills(repoRoot) {
   const absolutePath = repoPath(repoRoot, lockfileRelativePath(loaded.root));
   await writeText(absolutePath, lockfileContent(packageVersion, files));
   return adopted;
+}
+
+async function addConfigMigrationFindings(repoRoot, root, config, findings) {
+  const plan = planConfigMigrations(config, await occupiedAliases(repoRoot, config));
+  for (const conflict of plan.conflicts) {
+    findings.push(advisoryFinding(
+      "config-migration-conflict",
+      `Kept ${conflict.from}. Review custom mappings and existing files before adopting ${conflict.newDefault}.`
+    ));
+  }
+  if (plan.applied.length === 0) return;
+
+  const changes = plan.applied.flatMap((migration) => migration.changes).join(", ");
+  findings.push(fixableFinding("config-migration-available", `Update legacy path aliases: ${changes}.`, {
+    type: "write",
+    relativePath: normalizePath(path.join(root, "config.json")),
+    absolutePath: configPath(repoRoot, root),
+    content: `${JSON.stringify(plan.config, null, 2)}\n`
+  }));
 }
 
 function addVersionStampFindings(config, findings) {

@@ -22,6 +22,7 @@ import {
   readLockfile,
   sha256
 } from "./lockfile.js";
+import { memoryEntries, memoryFindings } from "./memory.js";
 import { applyManagedBlock, inspectManagedBlock, managedBlockBody } from "./managed-blocks.js";
 import { fileExists, readTextIfExists, repoPath, writeText } from "./repo.js";
 import { compareVersions, packageVersion, parseVersion } from "./version.js";
@@ -145,7 +146,7 @@ export async function collectDoctorFindings(repoRoot, options = {}) {
   await addPlaceholderFindings(repoRoot, config, findings);
   await addAliasFindings(repoRoot, config, findings);
   await addSemanticHealthFindings(repoRoot, config, findings);
-  await addContextSizeFindings(repoRoot, config, findings, options.diagnostics);
+  await addContextFindings(repoRoot, config, findings, options.diagnostics);
 
   return findings;
 }
@@ -660,8 +661,19 @@ async function addSemanticHealthFindings(repoRoot, config, findings) {
   }
 }
 
-async function addContextSizeFindings(repoRoot, config, findings, diagnostics) {
-  const report = await analyzeContextSizes(repoRoot, config);
+async function addContextFindings(repoRoot, config, findings, diagnostics) {
+  // Collect optional decision metadata while the size scan already has the text.
+  const entries = [];
+  const report = await analyzeContextSizes(repoRoot, config, {
+    onMemoryFile(file, content) {
+      if (content === null) {
+        findings.push(advisoryFinding("unreadable-memory", `Could not read memory file ${file}.`));
+      } else {
+        for (const entry of memoryEntries(file, content)) entries.push(entry);
+      }
+    }
+  });
+  findings.push(...await memoryFindings(repoRoot, entries));
   if (diagnostics) {
     diagnostics.contextSizeReport = report;
   }

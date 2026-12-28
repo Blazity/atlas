@@ -23,7 +23,7 @@ export async function analyzeContextSizes(repoRoot, config, options = {}) {
   const candidates = await collectContextFileCandidates(repoRoot, config, { readDirectory });
   const entries = [];
 
-  for (const candidate of candidates) {
+  for (const { inMemory, ...candidate } of candidates) {
     const stats = await fileStat(repoRoot, candidate.relativePath);
     if (!stats?.isFile()) {
       continue;
@@ -33,14 +33,14 @@ export async function analyzeContextSizes(repoRoot, config, options = {}) {
     try {
       content = await readContextFile(repoRoot, candidate.relativePath);
     } catch {
-      if (candidate.category === "memory") options.onMemoryFile?.(candidate.relativePath, null);
+      if (inMemory) options.onMemoryFile?.(candidate.relativePath, null);
       continue;
     }
     if (typeof content !== "string") {
       continue;
     }
 
-    if (candidate.category === "memory") options.onMemoryFile?.(candidate.relativePath, content);
+    if (inMemory) options.onMemoryFile?.(candidate.relativePath, content);
     entries.push(classifySize({
       ...candidate,
       characterCount: content.length,
@@ -210,17 +210,17 @@ async function markdownFiles(repoRoot, relativeRoot, options, io) {
 }
 
 function dedupeCandidates(candidates) {
-  const seen = new Set();
-  const deduped = [];
+  const files = new Map();
   for (const candidate of candidates) {
     const relativePath = normalizePath(candidate.relativePath);
-    if (seen.has(relativePath)) {
-      continue;
+    // Keep the first size budget, but a vocabulary file in memory also
+    // participates in decision checks. Read and count the file only once.
+    if (!files.has(relativePath)) {
+      files.set(relativePath, { ...candidate, relativePath, inMemory: false });
     }
-    seen.add(relativePath);
-    deduped.push({ ...candidate, relativePath });
+    if (candidate.category === "memory") files.get(relativePath).inMemory = true;
   }
-  return deduped;
+  return [...files.values()];
 }
 
 async function fileStat(repoRoot, relativePath) {

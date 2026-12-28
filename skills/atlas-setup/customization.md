@@ -42,8 +42,11 @@ Inspect `template` in the workspace config when present.
 - `app`: emphasize runtime behavior, environment variables, deployment, QA evidence, and product context.
 - `monorepo`: emphasize package boundaries, workspace commands, shared contracts, and cross-package blast radius.
 - `agency`: emphasize client context, handoff notes, decision history, vocabulary, and delivery constraints.
+- `minimal`: reuse the project's planning and review process. Keep disabled paths disabled.
 
 Templates are starting points. If the repository needs a different shape, ask before changing the config.
+
+Only when requested, add `atlas-propose` to `managedSkills` for optional change proposals. Preserve the existing list. If the field is absent, keep the defaults (`atlas-setup`, `atlas-review`, `atlas-compact`) when adding it. Proposals work in chat even with `paths.plans` disabled.
 
 ## Update Targets
 
@@ -61,6 +64,6 @@ Use configured paths, not hardcoded locations.
 
 After applying customization:
 
-1. Run `npx --yes @blazity-atlas/core@latest doctor`.
+1. Run `doctor` with the same CLI used for setup.
 2. Stop if doctor reports manual conflicts.
 3. Summarize the customization choices and files changed.

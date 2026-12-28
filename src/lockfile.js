@@ -56,7 +56,7 @@ export function lockfileContent(atlasVersion, files) {
 // so adopted or still-customized files keep their baseline across rewrites.
 export async function computeLockfileFiles(repoRoot, config, previous) {
   const files = {};
-  for (const [skillName, fileName] of managedSkillFilesFor(config)) {
+  for (const { skillName, fileName } of managedSkillFilesFor(config)) {
     const relativePath = managedFileRelativePath(config, skillName, fileName);
     const current = await readTextIfExists(repoPath(repoRoot, relativePath));
     if (current === null) {

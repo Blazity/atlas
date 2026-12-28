@@ -4,9 +4,9 @@
 
 A spec that defines a displayed verification line ("doctor · 0 issues · workspace healthy") invites implementations that render proof instead of performing it. Review specs for "displayed proof" vs "performed proof" — any step that claims verification must actually run it.
 
-## Doctor has no stale-config detection
+## Preserve intentional path mappings
 
-Installed configs silently freeze at install-time defaults: when templates evolve (new `pathAliases`, new paths), existing workspaces never learn about it and doctor reports them healthy. Open product gap surfaced by dogfooding analysis on 2026-06-11.
+Installed workspaces can use different aliases from a current template. A difference alone does not establish that the project wants to move its files. The [migration rules](../../src/migrations.js) recognize two pre-0.4 defaults and leave ambiguous mappings for manual review.
 
 ## Flagged safety issues need an owner and a deadline
 

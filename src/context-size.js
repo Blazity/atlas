@@ -164,7 +164,7 @@ export async function collectContextFileCandidates(repoRoot, config, io) {
   }
 
   const skillsRoot = resolveArtifactPath(config, "skills");
-  for (const [skillName, fileName] of managedSkillFilesFor(config)) {
+  for (const { skillName, fileName } of managedSkillFilesFor(config)) {
     candidates.push({
       relativePath: normalizePath(path.join(skillsRoot, skillName, fileName)),
       category: "managed-skill",

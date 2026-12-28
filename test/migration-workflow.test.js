@@ -101,3 +101,19 @@ test("key order alone does not trigger a configuration write", async (t) => {
   assert.equal((await runCli(["doctor", "--fix"], { cwd })).exitCode, 0);
   assert.equal(await readFile(file, "utf8"), original);
 });
+
+test("repair never aliases a directory it is about to create for the workspace", async (t) => {
+  const { cwd, file } = await legacyWorkspace(t, (config) => {
+    config.artifactRoot = "docs";
+    config.pathAliases = { "docs/superpowers/plans": "plans" };
+  });
+  const result = await runCli(["doctor", "--fix"], { cwd });
+  assert.equal(result.exitCode, 0);
+  assert.match(result.stdout, /config-migration-conflict/);
+  const updated = JSON.parse(await readFile(file, "utf8"));
+  assert.equal(updated.pathAliases["docs/plans"], undefined);
+  assert.equal(updated.pathAliases["docs/superpowers/plans"], "plans");
+  await writeFile(path.join(cwd, "docs/plans/feature.md"), "Keep this plan.");
+  const recheck = await runCli(["doctor"], { cwd });
+  assert.doesNotMatch(recheck.stdout, /alias-target-collision|misplaced-alias-file/);
+});

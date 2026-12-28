@@ -464,5 +464,35 @@ test("interactive init previews the alias change and preserves config on cancell
     });
     assert.equal(await runInteractiveInit({ cwd, color: false, io }), 130);
     assert.equal(await readFile(file, "utf8"), original);
+
+    const accept = makeIo({ confirm: async () => true });
+    assert.equal(await runInteractiveInit({ cwd, color: false, io: accept }), 0);
+    const updated = JSON.parse(await readFile(file, "utf8"));
+    assert.deepEqual(updated.pathAliases, { "docs/plans": "plans" });
+  });
+});
+
+test("a config edit during migration confirmation cancels the stale plan", async () => {
+  await withTempRepo(async (cwd) => {
+    await applyFixes((await buildPlan(cwd)).fixable);
+    await finalizeWorkspaceMetadata(cwd);
+    const file = path.join(cwd, ".ai/config.json");
+    const config = JSON.parse(await readFile(file, "utf8"));
+    config.atlasVersion = "0.3.0";
+    config.pathAliases = { "docs/superpowers/plans": "plans" };
+    await writeFile(file, JSON.stringify(config));
+    await commitAll(cwd);
+    const edited = JSON.stringify({ ...config, managedSkills: [] });
+    const messages = [];
+    const io = makeIo({
+      confirm: async () => {
+        await writeFile(file, edited);
+        return true;
+      },
+      cancel: (message) => messages.push(message)
+    });
+    assert.equal(await runInteractiveInit({ cwd, color: false, io }), 2);
+    assert.match(messages.join("\n"), /changed.*preview/i);
+    assert.equal(await readFile(file, "utf8"), edited);
   });
 });

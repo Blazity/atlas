@@ -1,7 +1,7 @@
 import { lstat } from "node:fs/promises";
 import path from "node:path";
 
-import { normalizePath } from "./config.js";
+import { normalizePath, resolveArtifactPath } from "./config.js";
 import { compareVersions } from "./version.js";
 
 const aliases = [
@@ -18,10 +18,19 @@ function isLegacy(config) {
 export async function occupiedAliases(repoRoot, config) {
   const occupied = new Set();
   if (!isLegacy(config)) return occupied;
+  // An absent directory may be created by another action in this same repair.
+  const workspacePaths = Object.keys(config.paths)
+    .filter((key) => typeof config.paths[key] === "string")
+    .map((key) => path.resolve(repoRoot, resolveArtifactPath(config, key)));
   for (const { from, to } of aliases) {
     if (!Object.hasOwn(config.pathAliases, from) || Object.hasOwn(config.pathAliases, to)) continue;
+    const candidate = path.resolve(repoRoot, to);
+    if (workspacePaths.some((dir) => dir === candidate || dir.startsWith(candidate + path.sep) || candidate.startsWith(dir + path.sep))) {
+      occupied.add(to);
+      continue;
+    }
     try {
-      await lstat(path.join(repoRoot, to));
+      await lstat(candidate);
       occupied.add(to);
     } catch (error) {
       if (error.code !== "ENOENT") occupied.add(to);

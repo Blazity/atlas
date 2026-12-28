@@ -53,7 +53,7 @@ export async function runInit(options) {
   const title = options.dryRun ? "Atlas init dry run" : "Atlas init";
   const body = formatApplied(plan.actions, { dryRun: Boolean(options.dryRun) });
   const meta = `Template: ${plan.templateName}\nRoot: ${plan.root}\n`;
-  const nextStep = options.dryRun ? "" : `\n${initNextStepText(plan.root)}\n`;
+  const nextStep = options.dryRun ? "" : `\n${initNextStepText(plan.root, plan.setupPrompt)}\n`;
 
   return { exitCode: 0, stdout: `${title}\n\n${body}${meta}${nextStep}`, stderr: "" };
 }

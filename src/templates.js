@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { createConfigForTemplate, enabledManagedSkills, normalizePath } from "./config.js";
+import { createConfigForTemplate, enabledManagedSkills, normalizePath, resolveArtifactPath } from "./config.js";
 
 export const managedBlockId = "artifact-paths";
 
@@ -105,32 +105,41 @@ function readPackagedSkillFile(relativePath) {
   return readFileSync(new URL(`../skills/${relativePath}`, import.meta.url), "utf8").replace(/\n$/u, "");
 }
 
-export function setupHandoffPrompt(root = ".ai") {
-  const setupSkillPath = normalizePath(path.join(root, "skills", "atlas-setup", "SKILL.md"));
+export function setupSkillPath(config) {
+  if (!enabledManagedSkills(config).includes("atlas-setup")) {
+    return null;
+  }
+  return normalizePath(path.join(resolveArtifactPath(config, "skills"), "atlas-setup", "SKILL.md"));
+}
+
+export function setupHandoffPrompt(root = ".ai", config = createConfigForTemplate("standard", root)) {
+  const skill = setupSkillPath(config);
+  if (!skill) {
+    return null;
+  }
   return [
-    `Read ${setupSkillPath} and follow it to finish the Atlas setup on`,
+    `Read ${skill} and follow it to finish the Atlas setup on`,
     "this repository. Inspect the project and show how to verify one",
     "real workflow. Ask concrete missing-context questions only when",
     "the answer changes the work."
   ].join("\n");
 }
 
-export function initNextStepText(root = ".ai") {
-  const indentedPrompt = setupHandoffPrompt(root)
-    .split("\n")
-    .map((line) => `  ${line}`)
-    .join("\n");
+export function initNextStepText(root = ".ai", prompt = setupHandoffPrompt(root)) {
   const normalizedRoot = normalizePath(root);
   const scaffoldPaths = [normalizedRoot, ".claude", ".agents", ".cursor", "AGENTS.md", "CLAUDE.md"];
   if (normalizedRoot !== ".ai") {
     scaffoldPaths.push(".atlas");
   }
-  return [
+  const handoff = prompt === null ? [] : [
     "Next step — paste this to your coding agent:",
     "",
-    indentedPrompt,
+    ...prompt.split("\n").map((line) => `  ${line}`),
     "",
-    "Claude Code: run /atlas-setup (or /atlas:atlas-setup with the Atlas plugin)",
+    "Claude Code: run /atlas-setup (or /atlas:atlas-setup with the Atlas plugin)"
+  ];
+  return [
+    ...handoff,
     "Repair drift later: atlas doctor --fix",
     `Commit the scaffold when ready: git add ${scaffoldPaths.join(" ")}`
   ].join("\n");

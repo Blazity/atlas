@@ -290,3 +290,20 @@ test("a fence inside an HTML comment cannot hide the next decision", async () =>
     ["broken-citation", ["notes.md:5", "missing: missing.md"]]
   ]);
 });
+
+test("a broken metadata comment containing a fence preserves later citation checks", async () => {
+  const entries = memoryEntries("notes.md", [
+    "## First",
+    "<!-- atlas: id=first",
+    "```",
+    "## Hidden",
+    "-->",
+    "## Second",
+    "<!-- atlas: id=second cites=missing.md -->"
+  ].join("\n"));
+  const findings = await memoryFindings(".", entries);
+  assert.deepEqual(findings.map(({ code, details }) => [code, details]), [
+    ["malformed-memory-metadata", ["notes.md:2"]],
+    ["broken-citation", ["notes.md:6", "missing: missing.md"]]
+  ]);
+});

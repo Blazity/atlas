@@ -3,7 +3,9 @@
 export function createMarkdownLineReader({ keepInlineCode = false } = {}) {
   let fence;
   let inComment = false;
-  const token = /<!--|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/gu;
+  // Consume escapes before looking for an opening delimiter. Inside a code
+  // span a backslash is literal. An unmatched run stays together.
+  const token = /\\[\\`<]|<!--|(`+)(?!`).*?(?<!`)\1(?!`)|`+/gu;
 
   return (line) => {
     if (!inComment) {

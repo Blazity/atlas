@@ -47,7 +47,9 @@ export function memoryEntries(file, content) {
       successor: fields.get("superseded-by"), body: []
     };
     entries.push(entry);
-    index += 1; // The metadata line belongs to the heading.
+    // Even malformed metadata can start a comment that spans several lines.
+    readLine(comment.trimStart());
+    index += 1;
   }
   return entries;
 }

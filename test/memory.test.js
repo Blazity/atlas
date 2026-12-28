@@ -268,3 +268,25 @@ test("citations reject filesystem roots before path normalization", async () => 
   const findings = await memoryFindings(".", entries);
   assert.deepEqual(findings.map((f) => f.details), [["notes.md:1", "missing: /", "missing: C:/"]]);
 });
+
+test("a fence inside an HTML comment cannot hide the next decision", async () => {
+  const entries = memoryEntries("notes.md", [
+    "<!-- example",
+    "## Hidden heading",
+    "```md",
+    "-->",
+    "## Visible decision",
+    "<!-- atlas: id=active cites=missing.md -->",
+    "Keep this contract.",
+    "```",
+    "<!-- literal opener",
+    "```",
+    "## Next decision",
+    "<!-- atlas: id=next -->"
+  ].join("\r\n"));
+  assert.deepEqual(entries.map(({ id, line }) => [id, line]), [["active", 5], ["next", 11]]);
+  const findings = await memoryFindings(".", entries);
+  assert.deepEqual(findings.map(({ code, details }) => [code, details]), [
+    ["broken-citation", ["notes.md:5", "missing: missing.md"]]
+  ]);
+});

@@ -67,11 +67,12 @@ export const securityScanPatternSet = {
 };
 
 export async function scanSecurityContext(repoRoot, config, options = {}) {
-  const targets = await collectSecurityTargets(repoRoot, config);
+  const reader = createScanReader(repoRoot);
+  const targets = await collectSecurityTargets(repoRoot, config, reader);
   const findings = [];
 
   for (const target of targets) {
-    const content = await readTextTarget(repoRoot, target.relativePath);
+    const content = await reader.text(target.relativePath);
     if (content === null) {
       continue;
     }
@@ -87,15 +88,17 @@ export async function scanSecurityContext(repoRoot, config, options = {}) {
     }
   }
 
-  findings.push(...await scanSkills(repoRoot, config));
+  findings.push(...await scanSkills(reader, config));
   findings.push(...managedSkillDriftSecurityFindings(options.managedSkillDriftFindings ?? []));
 
-  return dedupeFindings(findings).sort(compareFindings);
+  const result = dedupeFindings(findings).sort(compareFindings);
+  if (reader.incomplete) result.push(incompleteScanFinding());
+  return result;
 }
 
-async function collectSecurityTargets(repoRoot, config) {
+async function collectSecurityTargets(repoRoot, config, reader) {
   const targets = new Map();
-  const contextCandidates = await collectContextFileCandidates(repoRoot, config, { readDirectory: readdir });
+  const contextCandidates = await collectContextFileCandidates(repoRoot, config, reader);
   for (const candidate of contextCandidates) {
     const instructionFile = candidate.category === "root-instruction";
     addTarget(targets, candidate.relativePath, {
@@ -106,11 +109,11 @@ async function collectSecurityTargets(repoRoot, config) {
   }
 
   if (isPathEnabled(config, "results")) {
-    await addMarkdownDirectoryTargets(repoRoot, targets, resolveArtifactPath(config, "results"), { dataFile: true });
+    await addMarkdownDirectoryTargets(reader, targets, resolveArtifactPath(config, "results"), { dataFile: true });
   }
-  await addDirectoryTargets(repoRoot, targets, resolveArtifactPath(config, "skills"), { writeSurface: true });
-  await addDirectoryTargets(repoRoot, targets, ".claude/rules", { instructionFile: true, writeSurface: true });
-  await addDirectoryTargets(repoRoot, targets, ".cursor/rules", { instructionFile: true, writeSurface: true });
+  await addDirectoryTargets(reader, targets, resolveArtifactPath(config, "skills"), { writeSurface: true });
+  await addDirectoryTargets(reader, targets, ".claude/rules", { instructionFile: true, writeSurface: true });
+  await addDirectoryTargets(reader, targets, ".cursor/rules", { instructionFile: true, writeSurface: true });
 
   return [...targets.values()];
 }
@@ -131,29 +134,22 @@ function addTarget(targets, relativePath, flags) {
   });
 }
 
-async function addMarkdownDirectoryTargets(repoRoot, targets, relativeRoot, flags) {
-  await addDirectoryTargets(repoRoot, targets, relativeRoot, { ...flags, markdownOnly: true });
+async function addMarkdownDirectoryTargets(reader, targets, relativeRoot, flags) {
+  await addDirectoryTargets(reader, targets, relativeRoot, { ...flags, markdownOnly: true });
 }
 
-async function addDirectoryTargets(repoRoot, targets, relativeRoot, flags) {
+async function addDirectoryTargets(reader, targets, relativeRoot, flags) {
   const root = normalizePath(relativeRoot);
-  const stats = await fileStat(repoRoot, root);
+  const stats = await reader.stat(root);
   if (!stats?.isDirectory()) {
     return;
   }
 
-  let entries;
-  try {
-    entries = await readdir(repoPath(repoRoot, root), { withFileTypes: true });
-  } catch (error) {
-    if (error.code === "ENOENT") return;
-    throw error;
-  }
-
+  const entries = await reader.entries(root);
   for (const entry of entries) {
     const relativePath = normalizePath(path.join(root, entry.name));
     if (entry.isDirectory()) {
-      await addDirectoryTargets(repoRoot, targets, relativePath, flags);
+      await addDirectoryTargets(reader, targets, relativePath, flags);
     } else if (entry.isFile() && (!flags.markdownOnly || /\.md$/iu.test(entry.name))) {
       addTarget(targets, relativePath, flags);
     }
@@ -335,19 +331,19 @@ function scanWriteSurface(repoRoot, target, content) {
   return findings;
 }
 
-async function scanSkills(repoRoot, config) {
+async function scanSkills(reader, config) {
   const findings = [];
   const skillsRoot = resolveArtifactPath(config, "skills");
-  const skillDirectories = await listSkillDirectories(repoRoot, skillsRoot);
+  const skillDirectories = await listSkillDirectories(reader, skillsRoot);
 
   for (const skillDirectory of skillDirectories) {
     const skillPath = normalizePath(path.join(skillDirectory, "SKILL.md"));
-    const skillContent = await readTextTarget(repoRoot, skillPath);
+    const skillContent = await reader.text(skillPath);
     if (skillContent === null) {
       continue;
     }
     findings.push(...scanAllowedTools(skillPath, skillContent));
-    findings.push(...await scanUnreferencedExecutables(repoRoot, skillDirectory, skillContent));
+    findings.push(...await scanUnreferencedExecutables(reader, skillDirectory, skillContent));
   }
 
   return findings;
@@ -378,14 +374,14 @@ function scanAllowedTools(skillPath, content) {
   return findings;
 }
 
-async function scanUnreferencedExecutables(repoRoot, skillDirectory, skillContent) {
+async function scanUnreferencedExecutables(reader, skillDirectory, skillContent) {
   const findings = [];
-  const files = await listFiles(repoRoot, skillDirectory);
+  const files = await listFiles(reader, skillDirectory);
   for (const file of files) {
     if (file.relativePath.endsWith("/SKILL.md")) {
       continue;
     }
-    const stats = await fileStat(repoRoot, file.relativePath);
+    const stats = await reader.stat(file.relativePath);
     if (!stats?.isFile() || (stats.mode & 0o111) === 0) {
       continue;
     }
@@ -455,23 +451,20 @@ function allowedToolsEntries(lines) {
   const entries = [];
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
-    const inline = line.text.trimEnd().match(/^\s*allowed-tools\s*:\s*(.+?)\s*$/iu);
-    if (inline) {
-      entries.push({ value: inline[1], line: line.line });
+    const key = line.text.match(/^(\s*)allowed-tools\s*:\s*(.*?)\s*$/iu);
+    if (!key) continue;
+    if (key[2] && !key[2].startsWith("#")) {
+      entries.push({ value: key[2], line: line.line });
       continue;
     }
 
-    if (!/^\s*allowed-tools\s*:\s*$/iu.test(line.text)) {
-      continue;
-    }
-    for (const nested of lines.slice(index + 1)) {
-      if (/^\S/u.test(nested.text)) {
-        break;
-      }
-      const item = nested.text.match(/^\s*-\s*(.+?)\s*$/u);
-      if (item) {
-        entries.push({ value: item[1], line: nested.line });
-      }
+    // YAML sequence markers may align with their key. A new mapping ends the list.
+    for (let next = index + 1; next < lines.length; next += 1) {
+      const nested = lines[next];
+      if (/^\s*(?:#.*)?$/u.test(nested.text)) continue;
+      const item = nested.text.match(/^(\s*)-\s+(.+?)\s*$/u);
+      if (!item || item[1].length < key[1].length) break;
+      entries.push({ value: item[2], line: nested.line });
     }
   }
   return entries;
@@ -481,37 +474,24 @@ function broadToolGrantPattern() {
   return /(?:^|[\s,])(?:\*|Bash(?:\([^)]*\))?|Shell(?:\([^)]*\))?|Write(?:\([^)]*\))?|Edit(?:\([^)]*\))?|MultiEdit(?:\([^)]*\))?)(?=$|[\s,])/iu;
 }
 
-async function listSkillDirectories(repoRoot, skillsRoot) {
-  const stats = await fileStat(repoRoot, skillsRoot);
+async function listSkillDirectories(reader, skillsRoot) {
+  const stats = await reader.stat(skillsRoot);
   if (!stats?.isDirectory()) {
     return [];
   }
-  let entries;
-  try {
-    entries = await readdir(repoPath(repoRoot, skillsRoot), { withFileTypes: true });
-  } catch (error) {
-    if (error.code === "ENOENT") return [];
-    throw error;
-  }
+  const entries = await reader.entries(skillsRoot);
   return entries
     .filter((entry) => entry.isDirectory())
     .map((entry) => normalizePath(path.join(skillsRoot, entry.name)));
 }
 
-async function listFiles(repoRoot, relativeRoot) {
-  let entries;
-  try {
-    entries = await readdir(repoPath(repoRoot, relativeRoot), { withFileTypes: true });
-  } catch (error) {
-    if (error.code === "ENOENT") return [];
-    throw error;
-  }
-
+async function listFiles(reader, relativeRoot) {
+  const entries = await reader.entries(relativeRoot);
   const files = [];
   for (const entry of entries) {
     const relativePath = normalizePath(path.join(relativeRoot, entry.name));
     if (entry.isDirectory()) {
-      files.push(...await listFiles(repoRoot, relativePath));
+      files.push(...await listFiles(reader, relativePath));
     } else if (entry.isFile()) {
       files.push({ relativePath });
     }
@@ -635,22 +615,35 @@ function pushClauseSegment(clauses, line, start, end) {
   }
 }
 
-async function readTextTarget(repoRoot, relativePath) {
-  try {
-    return await readFile(repoPath(repoRoot, relativePath), "utf8");
-  } catch (error) {
-    if (error.code === "ENOENT") return null;
-    throw error;
+// Optional paths can be absent. Any other read failure makes this scan
+// incomplete without discarding findings from the files that did load.
+function createScanReader(repoRoot) {
+  async function attempt(operation, fallback = null) {
+    try {
+      return await operation;
+    } catch (error) {
+      if (error.code !== "ENOENT") reader.incomplete = true;
+      return fallback;
+    }
   }
+
+  const reader = {
+    incomplete: false,
+    text: (file) => attempt(readFile(repoPath(repoRoot, file), "utf8")),
+    stat: (file) => attempt(stat(repoPath(repoRoot, file))),
+    readDirectory: (absolutePath, options) => attempt(readdir(absolutePath, options), []),
+    entries: (directory) => reader.readDirectory(repoPath(repoRoot, directory), { withFileTypes: true })
+  };
+  return reader;
 }
 
-async function fileStat(repoRoot, relativePath) {
-  try {
-    return await stat(repoPath(repoRoot, relativePath));
-  } catch (error) {
-    if (error.code === "ENOENT") return null;
-    throw error;
-  }
+export function incompleteScanFinding() {
+  return {
+    code: "security-scan-failed",
+    message: "Could not complete the local context scan. Review the project instructions manually.",
+    severity: "advisory",
+    fixable: false
+  };
 }
 
 function dedupeFindings(findings) {

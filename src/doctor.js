@@ -26,7 +26,7 @@ import {
 import { memoryEntries, memoryFindings } from "./memory.js";
 import { applyManagedBlock, inspectManagedBlock, managedBlockBody } from "./managed-blocks.js";
 import { fileExists, readTextIfExists, repoPath, writeText } from "./repo.js";
-import { scanSecurityContext } from "./security-scan.js";
+import { incompleteScanFinding, scanSecurityContext } from "./security-scan.js";
 import { compareVersions, packageVersion, parseVersion } from "./version.js";
 import {
   agentManagedBlock,
@@ -146,7 +146,7 @@ export async function collectDoctorFindings(repoRoot, options = {}) {
     const advisories = await scan(repoRoot, config, { managedSkillDriftFindings });
     for (const advisory of advisories) findings.push(advisory);
   } catch {
-    findings.push(advisoryFinding("security-scan-failed", "Could not complete the local context scan. Review the project instructions manually."));
+    findings.push(incompleteScanFinding());
   }
   await addManagedFileFindings(repoRoot, root, findings);
   await addSkillLinkFindings(repoRoot, config, findings);

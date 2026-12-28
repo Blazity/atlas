@@ -2,6 +2,7 @@ import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { normalizePath, resolveArtifactPath } from "./config.js";
+import { createMarkdownLineReader } from "./markdown.js";
 
 // Check ordinary local Markdown links in the two entry points and the guides
 // they name. Stop there so linking a docs site never starts a repository crawl.
@@ -59,29 +60,10 @@ async function localKind(root, relative) {
 }
 
 function* localLinks(source, content) {
-  let fence;
-  let inComment = false;
+  const readLine = createMarkdownLineReader();
   const lines = content.split(/\r?\n/u);
   for (const [index, raw] of lines.entries()) {
-    const marker = /^ {0,3}(`{3,}|~{3,})/u.exec(raw)?.[1];
-    if (fence) {
-      if (marker?.startsWith(fence) && raw.trim() === marker) fence = null;
-      continue;
-    }
-    if (inComment) {
-      if (raw.includes("-->")) inComment = false;
-      continue;
-    }
-    if (marker) {
-      fence = marker;
-      continue;
-    }
-    if (/^(?: {4}|\t)/u.test(raw)) continue;
-    const line = raw.replace(/`[^`]*`/gu, "").replace(/<!--.*?-->/gu, "");
-    if (line.includes("<!--")) {
-      inComment = true;
-      continue;
-    }
+    const line = readLine(raw);
     for (const match of line.matchAll(/(?<![!\\])\[[^[\]]*\]\(([^\s()<>?#]+)(?:[?#][^\s()]*)?\)/gu)) {
       const href = match[1];
       if (/^(?:\/|[a-z][a-z\d+.-]*:)|[%\\{}]/iu.test(href)) continue;

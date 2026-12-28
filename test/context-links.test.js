@@ -86,3 +86,40 @@ test("doctor skips remote URLs, examples, out-of-tree paths and symlinks, and st
   await writeFile(index, lines.join("\n"));
   assert.deepEqual(await brokenLinks(cwd), []);
 });
+
+test("visible links on each side of a multiline comment keep their line numbers", async (t) => {
+  const cwd = await workspace(t);
+  const index = path.join(cwd, ".team/memory/README.md");
+  await writeFile(index, [
+    "[First](one.md) <!-- [Hidden](hidden.md)",
+    "```",
+    "    --> [Second](two.md) <!-- another --> [Third](three.md)",
+    "<!-- hidden --> [Fourth](four.md) <!-- still hidden",
+    "[Hidden](hidden.md) -->"
+  ].join("\r\n"));
+  const links = await brokenLinks(cwd);
+  assert.equal(links.length, 4);
+  for (const [index, [line, name]] of [[1, "one.md"], [3, "two.md"], [3, "three.md"], [4, "four.md"]].entries()) {
+    assert.ok(links[index].message.includes(`README.md:${line}`));
+    assert.ok(links[index].message.includes(name));
+  }
+});
+
+test("code spans use matching backtick runs and cannot hide adjacent links", async (t) => {
+  const cwd = await workspace(t);
+  await writeFile(path.join(cwd, ".team/memory/README.md"), [
+    "Example: ``Use `[One](one.md)` here`` [Visible](first.md)",
+    "Example: ``` [Two](two.md) `` [Three](three.md) ```",
+    "Example: `<!--` [Visible](second.md) ``[Four](four.md)``",
+    "Unmatched ` ticks [Visible](third.md)",
+    "```[Five](five.md)``` [Visible](fourth.md)",
+    "[`Public API`](fifth.md)"
+  ].join("\n"));
+  const links = await brokenLinks(cwd);
+  assert.equal(links.length, 5);
+  assert.match(links[0].message, /README\.md:1.*first\.md/);
+  assert.match(links[1].message, /README\.md:3.*second\.md/);
+  assert.match(links[2].message, /README\.md:4.*third\.md/);
+  assert.match(links[3].message, /README\.md:5.*fourth\.md/);
+  assert.match(links[4].message, /README\.md:6.*fifth\.md/);
+});

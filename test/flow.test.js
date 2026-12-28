@@ -15,7 +15,16 @@ import { createGitRepo } from "./helpers/git.js";
 const CANCEL = Symbol("atlas-test:cancel");
 
 function makeIo(overrides = {}) {
+  // Keep the terminal and spinner timers out of the test runner's output channel.
+  const noop = () => {};
   return {
+    stdout: { write: noop },
+    intro: noop,
+    outro: noop,
+    note: noop,
+    cancel: noop,
+    log: { error: noop, warn: noop, success: noop },
+    spinner: () => ({ start: noop, stop: noop }),
     isCancel: (value) => value === CANCEL,
     text: () => {
       throw new Error("unexpected text prompt");

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Doctor reports broken local Markdown links in the agent and memory indexes and the guides they link to. These advisories never change the exit code or trigger a repair.
+
 ### Changed
 
 - The managed setup skill now starts with existing tests and can teach a new agent to repeat one local workflow. A new verification reference ships with setup. Project-specific skills remain outside Atlas repair and reset operations.

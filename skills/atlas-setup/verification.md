@@ -20,7 +20,7 @@ If a repeatable check needs non-obvious setup, several steps or a project-specif
 
 - Give the skill a matching `name` and a `description` that identifies the behavior and when to check it.
 - Include the prerequisites, how to start and detect readiness, the action, the observable result and control, and how to clean up only resources created for the check.
-- Use repository-relative paths. Link the authoritative test or contract. Keep run logs, local paths, private data and session history out of the recipe.
+- Link the authoritative test or contract. If a local script drives the check, link it directly, for example `[Run the check](check.mjs)`. Doctor checks relative Markdown links, not paths inside commands. Keep run logs, absolute local paths, private data and session history out of the recipe.
 - Replay the written steps on fresh state. Distinguish steps you exercised from prerequisites supplied to you. Do not mark an unrun or incomplete check as verified. Link a proven recipe from the relevant task in `AGENTS.md` outside managed blocks. If nothing useful can be replayed, leave the gap in the handoff.
 
 ## Refresh without hiding a regression

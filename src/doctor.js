@@ -24,6 +24,7 @@ import {
 } from "./lockfile.js";
 import { applyManagedBlock, inspectManagedBlock, managedBlockBody } from "./managed-blocks.js";
 import { fileExists, readTextIfExists, repoPath, writeText } from "./repo.js";
+import { scanSecurityContext } from "./security-scan.js";
 import { compareVersions, packageVersion, parseVersion } from "./version.js";
 import {
   agentManagedBlock,
@@ -140,6 +141,14 @@ export async function collectDoctorFindings(repoRoot, options = {}) {
   // on the new path (a write-first order would trip the move overwrite guard).
   await addLegacySkillMigrationFindings(repoRoot, config, findings);
   await addMaintenanceSkillFindings(repoRoot, config, findings, { lockfile, resetSkills: Boolean(options.resetSkills) });
+  const scan = options.securityScanner ?? scanSecurityContext;
+  try {
+    const managedSkillDriftFindings = findings.filter((finding) => finding.code === "customized-skill");
+    const advisories = await scan(repoRoot, config, { managedSkillDriftFindings });
+    for (const advisory of advisories) findings.push(advisory);
+  } catch {
+    findings.push(advisoryFinding("security-scan-failed", "Could not complete the local context scan. Review the project instructions manually."));
+  }
   await addManagedFileFindings(repoRoot, root, findings);
   await addSkillLinkFindings(repoRoot, config, findings);
   await addPlaceholderFindings(repoRoot, config, findings);
@@ -486,14 +495,16 @@ async function addManagedSkillFileFinding(repoRoot, config, findings, options) {
     }
     findings.push(advisoryFinding(
       "customized-skill",
-      `${relativePath} is an adopted customization, but the packaged ${options.description} changed since adoption — review the update, then re-run atlas doctor --adopt-skills (or overwrite with atlas doctor --fix --reset-skills)`
+      `${relativePath} is an adopted customization, but the packaged ${options.description} changed since adoption. Review the update, then re-run atlas doctor --adopt-skills (or overwrite with atlas doctor --fix --reset-skills)`,
+      { file: relativePath }
     ));
     return;
   }
 
   findings.push(advisoryFinding(
     "customized-skill",
-    `${relativePath} differs from both the packaged ${options.description} and its recorded baseline — keep it with atlas doctor --adopt-skills, or overwrite it with atlas doctor --fix --reset-skills`
+    `${relativePath} differs from both the packaged ${options.description} and its recorded baseline. Keep it with atlas doctor --adopt-skills, or overwrite it with atlas doctor --fix --reset-skills`,
+    { file: relativePath }
   ));
 }
 
@@ -706,8 +717,8 @@ function manualFinding(code, message) {
   return { code, message, severity: "manual", fixable: false };
 }
 
-function advisoryFinding(code, message) {
-  return { code, message, severity: "advisory", fixable: false };
+function advisoryFinding(code, message, metadata = {}) {
+  return { code, message, ...metadata, severity: "advisory", fixable: false };
 }
 
 async function getPathKind(absolutePath) {

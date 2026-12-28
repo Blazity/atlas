@@ -13,6 +13,7 @@ import {
   resolveArtifactPath,
   validateConfig
 } from "./config.js";
+import { brokenContextLinks } from "./context-links.js";
 import { analyzeContextSizes, contextSizeFinding } from "./context-size.js";
 import {
   baselineEntry,
@@ -685,6 +686,13 @@ async function addAliasFindings(repoRoot, config, findings) {
 }
 
 async function addSemanticHealthFindings(repoRoot, config, findings) {
+  for (const { source, line, target } of await brokenContextLinks(repoRoot, config)) {
+    findings.push(advisoryFinding(
+      "broken-context-link",
+      `${source}:${line} links to missing ${target}. Verify the current location and update the link.`
+    ));
+  }
+
   if (config.setupState === "scaffolded") {
     const skill = setupSkillPath(config);
     const guidance = skill

@@ -56,6 +56,8 @@ The setup agent inspects the project and tries one local workflow. If an existin
 
 The project owns the resulting skill. Atlas maintains the setup instructions separately. A clean `atlas doctor` verifies the workspace structure. It never runs those checks or certifies application behavior.
 
+Link the check from `AGENTS.md` or the memory directory's `README.md`. Doctor checks simple relative Markdown links in both indexes and in the Markdown files they link to, one level deep. It reports a missing file as a `broken-context-link` advisory with the source line. Correct the link after confirming where the check moved. Doctor skips external URLs, symlinks, code examples and anchors. It does not interpret shell commands.
+
 In a terminal, `init` runs interactively: it asks where the workspace should live (default `.ai`), previews every file before writing, and can launch a detected agent CLI (`claude`, `codex`, `cursor-agent`) with the handoff prompt.
 
 ## Safe to run on an existing repo

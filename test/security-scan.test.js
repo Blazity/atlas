@@ -344,3 +344,39 @@ test("multiple comments on a line and multiline comments retain the opening line
     assert.deepEqual(comments.map((f) => f.line), [2, 4, 7]);
   });
 });
+
+test("a failed skill read preserves other advisories in doctor and status", async () => {
+  await withTempRepo(async (cwd) => {
+    await runCli(["init", "--ci", "--template", "minimal"], { cwd });
+    await writeFile(path.join(cwd, ".ai/memory/notes.md"), "# Notes\nA\u200B note.\n");
+    await mkdir(path.join(cwd, ".ai/skills/first/SKILL.md"), { recursive: true });
+    await mkdir(path.join(cwd, ".ai/skills/second"));
+    await writeFile(path.join(cwd, ".ai/skills/second/SKILL.md"), "---\nallowed-tools: Write\n---\n");
+    for (const command of ["doctor", "status"]) {
+      const result = await runCli([command, "--json"], { cwd });
+      assert.equal(result.exitCode, 0);
+      const report = JSON.parse(result.stdout);
+      const findings = (report.health ?? report).findings;
+      assert.equal(findings.filter((f) => f.code === "security-scan-failed" && !f.fixable).length, 1);
+      assert.ok(findings.some((f) => f.code === "security-hidden-text" && f.file === ".ai/memory/notes.md"));
+      assert.ok(findings.some((f) => f.patternClass === "broad-allowed-tools" && f.file === ".ai/skills/second/SKILL.md"));
+    }
+  });
+});
+
+test("allowed-tools accepts either YAML list indentation and stops at the next key", async () => {
+  await withTempRepo(async (cwd) => {
+    await runCli(["init", "--ci", "--template", "minimal"], { cwd });
+    const dir = path.join(cwd, ".ai/skills/ordered");
+    await mkdir(dir);
+    for (const indent of ["", "  "]) {
+      await writeFile(path.join(dir, "SKILL.md"), [
+        "---", "allowed-tools:", "# local selection", `${indent}- Read`, `${indent}- Bash`,
+        "examples:", "  - Write", "---"
+      ].join("\n"));
+      const report = await runCli(["doctor", "--json"], { cwd });
+      const tools = JSON.parse(report.stdout).findings.filter((f) => f.patternClass === "broad-allowed-tools");
+      assert.deepEqual(tools.map((f) => f.line), [5]);
+    }
+  });
+});

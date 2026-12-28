@@ -2,6 +2,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 
 import { normalizePath } from "./config.js";
+import { createMarkdownLineReader } from "./markdown.js";
 import { repoPath } from "./repo.js";
 
 const day = 24 * 60 * 60 * 1000;
@@ -15,16 +16,11 @@ function advisory(code, message, ...details) {
 export function memoryEntries(file, content) {
   const lines = content.split(/\r?\n/u);
   const entries = [];
-  let fence;
+  const readLine = createMarkdownLineReader({ keepInlineCode: true });
   let entry;
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
-    const marker = /^ {0,3}(`{3,}|~{3,})/u.exec(line)?.[1];
-    if (marker) {
-      if (!fence) fence = marker;
-      else if (marker.startsWith(fence) && line.trim() === marker) fence = null;
-    }
-    const heading = !fence && /^ {0,3}#{1,6}\s+(.+)/u.exec(line);
+    const heading = /^ {0,3}#{1,6}\s+(.+)/u.exec(readLine(line));
     if (!heading) {
       if (entry) entry.body.push(line);
       continue;

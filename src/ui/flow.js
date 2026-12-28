@@ -1,5 +1,7 @@
 import { cancel, confirm, intro, isCancel, log, note, outro, select, spinner, text } from "@clack/prompts";
 
+import { isDeepStrictEqual } from "node:util";
+
 import { applyFixes, collectDoctorFindings, finalizeWorkspaceMetadata, findingSeverity, loadConfig } from "../doctor.js";
 import { gitInit, gitStatus, isGitRepo, isRepoSubdirectory } from "../repo.js";
 import { buildPlan } from "../plan.js";
@@ -146,6 +148,16 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
   ui.note(planTreeLines(plan, { color }).join("\n"), `${plan.root}/ workspace · template ${plan.templateName}`);
 
   const ok = await ui.confirm({ message: `Write ${plan.actions.length} files to ${plan.root}/?`, initialValue: true });
+  // A migration replaces the whole config. A concurrent edit or a newly
+  // occupied alias needs a fresh preview before any of the moves can run.
+  if (ok === true && plan.fixable.some((finding) => finding.code === "config-migration-available")) {
+    const current = await buildPlan(cwd, { templateName, root: workspaceRoot });
+    if (current.conflicts.length || !isDeepStrictEqual(current.fixable, plan.fixable)) {
+      ui.cancel(`Workspace changed since the preview. Run atlas init again. ${noWrites}`);
+      return 2;
+    }
+  }
+
   if (ui.isCancel(ok)) {
     ui.cancel(`Cancelled. ${noWrites}`);
     return 130;

@@ -9,7 +9,7 @@ import {
 import { runInit } from "./init.js";
 import { configPath, getTemplateNames, workspaceRootError } from "./config.js";
 import { buildContextSizeHandoffPrompt } from "./context-size.js";
-import { exitCodeForFindings, formatFindings } from "./output.js";
+import { exitCodeForFindings, formatFindings, serializeFinding } from "./output.js";
 import { describeDirtyStatus, fileExists, gitStatus, isGitRepo } from "./repo.js";
 import { runStatus } from "./status.js";
 import { runUpdateCheck, updateAdvisoryFinding } from "./update.js";
@@ -162,8 +162,7 @@ export async function runCli(argv = process.argv.slice(2), options = {}) {
       const payload = {
         classification: classifyFindings(findings),
         exitCode,
-        findings: findings.map(({ code, message, severity, fixable, details }) =>
-          details ? { code, message, severity, fixable, details } : { code, message, severity, fixable })
+        findings: findings.map(serializeFinding)
       };
       return { exitCode, stdout: `${JSON.stringify(payload, null, 2)}\n`, stderr: "" };
     }

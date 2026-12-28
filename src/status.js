@@ -11,6 +11,7 @@ import {
   findingSeverity,
   loadConfig
 } from "./doctor.js";
+import { serializeFinding } from "./output.js";
 import { repoPath } from "./repo.js";
 import { compareVersions, packageVersion, parseVersion } from "./version.js";
 import { makeTheme } from "./ui/theme.js";
@@ -208,8 +209,7 @@ function healthFromFindings(findings) {
   return {
     classification: classifyFindings(findings),
     counts,
-    findings: findings.map(({ code, message, severity, fixable, details }) =>
-      details ? { code, message, severity, fixable, details } : { code, message, severity, fixable })
+    findings: findings.map(serializeFinding)
   };
 }
 

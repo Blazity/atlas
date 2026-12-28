@@ -1,5 +1,15 @@
 import { classifyFindings, findingSeverity } from "./doctor.js";
 
+// Keep repair actions and their file contents out of the public reports.
+export function serializeFinding(finding) {
+  const { code, message, severity, fixable } = finding;
+  const result = { code, message, severity, fixable };
+  for (const key of ["file", "line", "patternClass", "remediation", "details"]) {
+    if (finding[key] !== undefined) result[key] = finding[key];
+  }
+  return result;
+}
+
 export function formatFindings(findings, options = {}) {
   const fixable = findings.filter((finding) => findingSeverity(finding) === "fixable");
   const manual = findings.filter((finding) => findingSeverity(finding) === "manual");

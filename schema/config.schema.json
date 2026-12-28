@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Atlas workspace configuration",
+  "type": "object",
+  "required": ["schemaVersion", "artifactRoot", "paths", "pathAliases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "atlasVersion": { "type": "string", "pattern": "^\\s*\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?\\s*$" },
+    "template": { "enum": ["standard", "library", "app", "monorepo", "agency", "minimal"] },
+    "setupState": { "enum": ["scaffolded", "configured"] },
+    "artifactRoot": { "$ref": "#/$defs/path" },
+    "agentSurfaces": {
+      "type": "array",
+      "items": { "enum": ["claude", "agents", "cursor"] }
+    },
+    "managedSkills": {
+      "type": "array",
+      "items": { "enum": ["atlas-setup", "atlas-review", "atlas-compact"] },
+      "uniqueItems": true
+    },
+    "paths": {
+      "type": "object",
+      "required": ["language", "memory", "skills", "plans", "research", "decisions", "adrs", "results"],
+      "properties": {
+        "language": { "$ref": "#/$defs/path" },
+        "memory": { "$ref": "#/$defs/path" },
+        "skills": { "$ref": "#/$defs/path" },
+        "plans": { "$ref": "#/$defs/optionalPath" },
+        "research": { "$ref": "#/$defs/optionalPath" },
+        "decisions": { "$ref": "#/$defs/optionalPath" },
+        "adrs": { "$ref": "#/$defs/optionalPath" },
+        "results": { "$ref": "#/$defs/optionalPath" }
+      }
+    },
+    "pathAliases": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/path",
+        "not": { "pattern": "^(?:/|[A-Za-z]:[\\\\/])" }
+      },
+      "additionalProperties": { "$ref": "#/$defs/path" }
+    }
+  },
+  "$defs": {
+    "path": { "type": "string", "pattern": "^(?!\\.\\.(?:[\\\\/]|$))(?=.*\\S).+$" },
+    "optionalPath": {
+      "description": "Set to null to disable this artifact directory.",
+      "anyOf": [{ "$ref": "#/$defs/path" }, { "type": "null" }]
+    }
+  }
+}

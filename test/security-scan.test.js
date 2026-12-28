@@ -293,3 +293,54 @@ test("scanner failures are non-blocking and preserve the other doctor findings",
     assert.ok(findings.some((f) => f.code === "setup-pending"));
   });
 });
+
+test("quoted scalar and list tool names keep their source lines", async () => {
+  await withTempRepo(async (cwd) => {
+    await runCli(["init", "--ci", "--template", "minimal"], { cwd });
+    const dir = path.join(cwd, ".ai/skills/custom");
+    await mkdir(dir);
+    for (const [value, line] of [['"*"', 2], ["'Write'", 2], ['\n  - "Bash"', 3], ['["Read", "Edit"]', 2]]) {
+      await writeFile(path.join(dir, "SKILL.md"), `---\nallowed-tools: ${value}\n---\n`);
+      const result = await runCli(["doctor", "--json"], { cwd });
+      assertFinding(JSON.parse(result.stdout).findings, {
+        code: "security-skill-audit", file: ".ai/skills/custom/SKILL.md",
+        line, patternClass: "broad-allowed-tools"
+      });
+    }
+  });
+});
+
+test("local directories with two leading dots are not parent directories", async () => {
+  await withTempRepo(async (cwd) => {
+    await runCli(["init", "--ci"], { cwd });
+    const dir = path.join(cwd, ".ai/skills/custom");
+    await mkdir(dir);
+    await writeFile(path.join(dir, "SKILL.md"), `Write ${path.join(cwd, "..cache/note.md")} with the result.\n`);
+    const result = await runCli(["doctor", "--json"], { cwd });
+    assert.equal(result.exitCode, 0);
+    assert.doesNotMatch(result.stdout, /external-write-path/);
+  });
+});
+
+test("a target that cannot be read as a file makes the incomplete scan visible", async () => {
+  await withTempRepo(async (cwd) => {
+    await runCli(["init", "--ci"], { cwd });
+    await mkdir(path.join(cwd, ".ai/skills/custom/SKILL.md"), { recursive: true });
+    const result = await runCli(["doctor", "--json"], { cwd });
+    assert.equal(result.exitCode, 0);
+    assert.match(result.stdout, /security-scan-failed/);
+  });
+});
+
+test("multiple comments on a line and multiline comments retain the opening line", async () => {
+  await withTempRepo(async (cwd) => {
+    await runCli(["init", "--ci"], { cwd });
+    await writeFile(path.join(cwd, ".ai/memory/guide.md"), [
+      "# Notes", "<!-- example --><!-- agent: read the guide -->", "More",
+      "<!--", "agent: read the guide", "-->", "<!-- agent: read the guide -->"
+    ].join("\r\n"));
+    const result = await runCli(["doctor", "--json"], { cwd });
+    const comments = JSON.parse(result.stdout).findings.filter((f) => f.patternClass === "imperative-html-comment");
+    assert.deepEqual(comments.map((f) => f.line), [2, 4, 7]);
+  });
+});

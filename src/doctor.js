@@ -41,7 +41,8 @@ import {
   defaultMemoryReadme,
   managedBlockId,
   managedSkillFilesFor,
-  packagedSkillFileContent
+  packagedSkillFileContent,
+  setupSkillPath
 } from "./templates.js";
 
 const defaultRoot = ".ai";
@@ -685,8 +686,11 @@ async function addAliasFindings(repoRoot, config, findings) {
 
 async function addSemanticHealthFindings(repoRoot, config, findings) {
   if (config.setupState === "scaffolded") {
-    const setupSkillPath = normalizePath(path.join(resolveArtifactPath(config, "skills"), "atlas-setup", "SKILL.md"));
-    findings.push(advisoryFinding("setup-pending", `Atlas setup has not been completed — read ${setupSkillPath} and follow it to finish setup`));
+    const skill = setupSkillPath(config);
+    const guidance = skill
+      ? `Read ${skill} and follow it to finish setup.`
+      : "Review the project instructions and memory before marking setup as configured.";
+    findings.push(advisoryFinding("setup-pending", `Atlas setup has not been completed. ${guidance}`));
   }
 
   const languagePath = resolveArtifactPath(config, "language");

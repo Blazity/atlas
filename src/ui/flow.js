@@ -22,14 +22,14 @@ export function planTreeLines(plan, { color }) {
 // The outro's pasteable handoff prompt must stand out: prompt lines render in
 // brand orange, the surrounding guidance dims. Without color this is exactly
 // initNextStepText, byte for byte — the plain CLI path shares that text.
-export function renderNextStepText(root, { color }) {
-  const text = initNextStepText(root);
+export function renderNextStepText(root, { color, prompt = setupHandoffPrompt(root) }) {
+  const text = initNextStepText(root, prompt);
   if (!color) {
     return text;
   }
 
   const theme = makeTheme({ color });
-  const promptLines = new Set(setupHandoffPrompt(root).split("\n").map((line) => `  ${line}`));
+  const promptLines = new Set(prompt?.split("\n").map((line) => `  ${line}`));
   return text
     .split("\n")
     .map((line) => {
@@ -125,7 +125,7 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
 
   if (plan.actions.length === 0) {
     ui.note("Already up to date. Nothing to write.", "atlas");
-    ui.outro(renderNextStepText(plan.root, { color }));
+    ui.outro(renderNextStepText(plan.root, { color, prompt: plan.setupPrompt }));
     return 0;
   }
 
@@ -182,9 +182,11 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
     report(`[${finding.code}] ${finding.message}`);
   }
 
-  ui.outro(renderNextStepText(plan.root, { color }));
+  ui.outro(renderNextStepText(plan.root, { color, prompt: plan.setupPrompt }));
 
-  await offerAgentLaunch(ui, plan.root);
+  if (plan.setupPrompt) {
+    await offerAgentLaunch(ui, plan.setupPrompt);
+  }
   return 0;
 }
 
@@ -213,7 +215,7 @@ async function resolveWorkspaceRoot(ui, cwd, requestedRoot) {
   return normalizePath(answer.trim());
 }
 
-async function offerAgentLaunch(ui, root) {
+async function offerAgentLaunch(ui, prompt) {
   const agents = ui.detectAgents();
   if (agents.length === 0) {
     return;
@@ -233,7 +235,7 @@ async function offerAgentLaunch(ui, root) {
   }
 
   const agent = agents.find((entry) => entry.name === choice);
-  const result = await ui.launchAgent(agent, setupHandoffPrompt(root));
+  const result = await ui.launchAgent(agent, prompt);
   if (result.error) {
     ui.log.warn(`Could not launch ${agent.name}: ${result.error.message}. Paste the prompt above instead.`);
   } else if (result.code !== 0) {

@@ -5,6 +5,7 @@ import path from "node:path";
 import test from "node:test";
 
 import { runCli } from "../src/cli.js";
+import { createConfigForTemplate } from "../src/config.js";
 import { agentManagedBlock } from "../src/templates.js";
 import { runStatus } from "../src/status.js";
 import { commitAll, createGitRepo } from "./helpers/git.js";
@@ -112,5 +113,41 @@ test("status reports disabled artifact types in a minimal workspace", async () =
     assert.equal(json.artifacts.plans.disabled, true);
     assert.equal(json.artifacts.memory.disabled, false);
     assert.equal(json.lastReviewVerdict, null);
+  });
+});
+
+test("init and doctor point to the selected setup skill at its configured location", async () => {
+  await withTempRepo(async (cwd) => {
+    const config = createConfigForTemplate("minimal");
+    config.paths.skills = "tools";
+    await mkdir(path.join(cwd, ".ai"));
+    await writeFile(path.join(cwd, ".ai/config.json"), JSON.stringify(config));
+    await commitAll(cwd);
+
+    const init = await runCli(["init"], { cwd });
+    const doctor = await runCli(["doctor"], { cwd });
+    assert.equal(init.exitCode, 0);
+    assert.equal(doctor.exitCode, 0);
+    assert.match(init.stdout, /Read \.ai\/tools\/atlas-setup\/SKILL\.md/);
+    assert.match(doctor.stdout, /setup-pending.*\.ai\/tools\/atlas-setup\/SKILL\.md/);
+    assert.ok(await exists(path.join(cwd, ".ai/tools/atlas-setup/verification.md")));
+  });
+});
+
+test("workspaces without setup never point agents at missing setup files", async () => {
+  await withTempRepo(async (cwd) => {
+    const config = createConfigForTemplate("minimal");
+    config.managedSkills = ["atlas-compact"];
+    await mkdir(path.join(cwd, ".ai"));
+    await writeFile(path.join(cwd, ".ai/config.json"), JSON.stringify(config));
+    await commitAll(cwd);
+
+    const init = await runCli(["init"], { cwd });
+    const doctor = await runCli(["doctor"], { cwd });
+    assert.equal(init.exitCode, 0);
+    assert.equal(doctor.exitCode, 0);
+    assert.doesNotMatch(init.stdout + doctor.stdout, /atlas-setup|paste this to your coding agent/);
+    assert.equal(await exists(path.join(cwd, ".ai/skills/atlas-setup")), false);
+    assert.ok(await exists(path.join(cwd, ".ai/skills/atlas-compact/SKILL.md")));
   });
 });

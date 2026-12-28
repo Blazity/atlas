@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -7,6 +7,7 @@ import test from "node:test";
 import { planTreeLines, renderNextStepText, runInteractiveInit, summarizeDoctorPass } from "../src/ui/flow.js";
 import { applyFixes, finalizeWorkspaceMetadata } from "../src/doctor.js";
 import { buildPlan } from "../src/plan.js";
+import { createConfigForTemplate } from "../src/config.js";
 import { initNextStepText, setupHandoffPrompt } from "../src/templates.js";
 import { commitAll, createGitRepo } from "./helpers/git.js";
 
@@ -407,6 +408,22 @@ test("after a successful write the launcher offers found agents with Skip as the
     assert.equal(launches[0].agent, fakeAgent);
     assert.match(launches[0].prompt, /Read \.ai\/skills\/atlas-setup\/SKILL\.md and follow it/);
     assert.doesNotMatch(launches[0].prompt, /paste this/i);
+  });
+});
+
+test("interactive init skips the launcher when setup is disabled", async () => {
+  await withTempRepo(async (cwd) => {
+    const config = createConfigForTemplate("minimal");
+    config.managedSkills = [];
+    await mkdir(path.join(cwd, ".ai"));
+    await writeFile(path.join(cwd, ".ai/config.json"), JSON.stringify(config));
+    const io = makeIo({
+      confirm: async () => true,
+      detectAgents: () => assert.fail("setup is disabled")
+    });
+
+    assert.equal(await runInteractiveInit({ cwd, color: true, io }), 0);
+    await stat(path.join(cwd, ".ai/memory/README.md"));
   });
 });
 

@@ -1,5 +1,6 @@
 import { collectDoctorFindings, findingSeverity, loadConfig } from "./doctor.js";
 import { pathExists } from "./repo.js";
+import { setupHandoffPrompt } from "./templates.js";
 
 export async function describeFinding(finding) {
   const action = finding.action;
@@ -38,5 +39,6 @@ export async function buildPlan(cwd, { templateName, root } = {}) {
   const advisories = findings.filter((finding) => findingSeverity(finding) === "advisory");
   const actions = await Promise.all(fixable.map(describeFinding));
 
-  return { templateName: effectiveTemplate, root: loaded.root, fixable, conflicts, advisories, actions };
+  const setupPrompt = conflicts.length ? null : setupHandoffPrompt(loaded.root, loaded.config);
+  return { templateName: effectiveTemplate, root: loaded.root, setupPrompt, fixable, conflicts, advisories, actions };
 }

@@ -44,6 +44,16 @@ async function withTempRepo(fn) {
   }
 }
 
+// A bare temp directory with no git repo, for exercising the greenfield branch.
+async function withTempDir(fn) {
+  const dir = await mkdtemp(path.join(tmpdir(), "atlas-flow-nogit-"));
+  try {
+    await fn(dir);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 test("planTreeLines renders one '<verb>  <target>' line per action", async () => {
   await withTempRepo(async (dir) => {
     const plan = await buildPlan(dir, { templateName: "standard" });
@@ -182,6 +192,100 @@ test("an existing workspace root wins over --root in the interactive flow", asyn
 
     assert.equal(exitCode, 0);
     await assert.rejects(stat(path.join(dir, ".elsewhere")), /ENOENT/);
+  });
+});
+
+test("declining the git-init prompt in a non-repo exits 2 and creates no repo", async () => {
+  await withTempDir(async (dir) => {
+    const confirms = [];
+    const io = makeIo({
+      text: async () => ".ai",
+      confirm: async ({ message }) => {
+        confirms.push(message);
+        return false;
+      }
+    });
+
+    const exitCode = await runInteractiveInit({ cwd: dir, color: false, io });
+
+    assert.equal(exitCode, 2);
+    assert.deepEqual(confirms, ["Initialize a git repository here?"]);
+    await assert.rejects(stat(path.join(dir, ".git")), /ENOENT/);
+    await assert.rejects(stat(path.join(dir, ".ai")), /ENOENT/);
+  });
+});
+
+test("cancelling the git-init prompt in a non-repo exits 130 and creates no repo", async () => {
+  await withTempDir(async (dir) => {
+    const io = makeIo({
+      text: async () => ".ai",
+      confirm: async () => CANCEL
+    });
+
+    const exitCode = await runInteractiveInit({ cwd: dir, color: false, io });
+
+    assert.equal(exitCode, 130);
+    await assert.rejects(stat(path.join(dir, ".git")), /ENOENT/);
+  });
+});
+
+test("cancelling the workspace root leaves a new directory outside Git", async () => {
+  await withTempDir(async (cwd) => {
+    const io = makeIo({ text: async () => CANCEL });
+    assert.equal(await runInteractiveInit({ cwd, color: false, io }), 130);
+    await assert.rejects(stat(path.join(cwd, ".git")), /ENOENT/);
+  });
+});
+
+for (const [action, answer, expectedExit] of [["declining", false, 0], ["cancelling", CANCEL, 130]]) {
+  test(`${action} the Atlas write reports that Git was initialized`, async () => {
+    await withTempDir(async (cwd) => {
+      const messages = [];
+      const io = makeIo({
+        text: async () => ".ai",
+        confirm: async ({ message }) => message.startsWith("Initialize") ? true : answer,
+        cancel: (message) => messages.push(message)
+      });
+
+      assert.equal(await runInteractiveInit({ cwd, color: false, io }), expectedExit);
+      assert.equal(messages.length, 1);
+      assert.match(messages[0], /Git repository initialized\. No Atlas files written\./);
+      assert.ok((await stat(path.join(cwd, ".git"))).isDirectory());
+      await assert.rejects(stat(path.join(cwd, ".ai")), /ENOENT/);
+      await assert.rejects(stat(path.join(cwd, "AGENTS.md")), /ENOENT/);
+    });
+  });
+}
+
+test("a failing git init exits 2 and creates no workspace", async () => {
+  await withTempDir(async (dir) => {
+    const io = makeIo({
+      text: async () => ".ai",
+      confirm: async () => true,
+      gitInit: async () => {
+        throw new Error("git: command not found");
+      }
+    });
+
+    const exitCode = await runInteractiveInit({ cwd: dir, color: false, io });
+
+    assert.equal(exitCode, 2);
+    await assert.rejects(stat(path.join(dir, ".ai")), /ENOENT/);
+  });
+});
+
+test("accepting the git-init prompt initializes the repo and scaffolds the workspace", async () => {
+  await withTempDir(async (dir) => {
+    const io = makeIo({
+      text: async () => ".ai",
+      confirm: async () => true
+    });
+
+    const exitCode = await runInteractiveInit({ cwd: dir, color: false, io });
+
+    assert.equal(exitCode, 0);
+    await stat(path.join(dir, ".git"));
+    await stat(path.join(dir, ".ai", "config.json"));
   });
 });
 

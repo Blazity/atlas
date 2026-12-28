@@ -539,7 +539,7 @@ test("doctor reports oversized AI context as advisory-only and --fix does not mu
     await runCli(["init"], { cwd: directory });
     const agentsPath = path.join(directory, "AGENTS.md");
     const agents = await readFile(agentsPath, "utf8");
-    await writeFile(agentsPath, `${agents}\n${"a".repeat(16000)}\n`);
+    await writeFile(agentsPath, `${agents}\n`.padEnd(17400, "a"));
     const beforeDoctor = await readFile(agentsPath, "utf8");
 
     const report = await runCli(["doctor"], { cwd: directory });

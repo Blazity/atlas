@@ -18,4 +18,4 @@ Blazity-internal standard and open-source package (MIT, published to npm as `@bl
 
 ## Templates
 
-The five templates (standard, library, app, monorepo, agency) differ only in `pathAliases` — which conventional `docs/*` folders Atlas Core may migrate into the workspace. The labels stay, but the moves are the interface.
+Standard, library, app, monorepo and agency differ in their path aliases. [Minimal](../decisions/adrs/0005-optional-planning-paths-and-managed-skills.md) disables the planning and review directories and keeps setup and compact. The project's own checks work independently of the review workflow.

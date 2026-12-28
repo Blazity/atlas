@@ -77,26 +77,26 @@ test("setup skill detects and confirms template moves instead of offering a name
 test("setup skill requires depersonalized durable documentation", async () => {
   const skill = await readFile(skillUrl, "utf8");
   assert.match(skill, /Depersonalize everything durable/);
-  assert.match(skill, /not "<name> wanted memory"/);
+  assert.match(skill, /Describe the constraint and why it matters/);
   assert.match(skill, /personal names, private schedules, internal-only references, and absolute local paths/);
 });
 
 test("setup skill budgets the interview and offers a defaults fast path", async () => {
   const skill = await readFile(skillUrl, "utf8");
   assert.match(skill, /accept all recommended defaults/);
-  assert.match(skill, /[Hh]ard budget[^.]*6 questions/);
+  assert.match(skill, /hard budget[^.]*6 questions/i);
   assert.match(skill, /recommended default/);
 });
 
 test("setup skill has a concrete context gap interview after grounding", async () => {
   const skill = await readFile(skillUrl, "utf8");
-  assert.match(skill, /## Phase 4 — Context Gap Interview/);
+  assert.match(skill, /## Phase 4\. Context Gap Interview/);
   assert.match(skill, /Build a missing-context list before asking anything/);
   assert.match(skill, /code, README, package metadata, existing docs, AGENTS\.md, memory, vocabulary, decisions/);
   assert.match(skill, /Ask only when the answer affects future agent behavior/);
   assert.match(skill, /one focused question at a time/);
   assert.match(skill, /recommended default/);
-  assert.match(skill, /Hard budget[^.]*6 questions/);
+  assert.match(skill, /hard budget[^.]*6 questions/i);
   assert.match(skill, /record lower-priority unknowns/);
 });
 
@@ -122,13 +122,13 @@ test("setup skill routes context answers to config-resolved artifacts", async ()
   const skill = await readFile(skillUrl, "utf8");
   assert.match(skill, /Persist answers only after deciding they are stable repository context/);
   assert.match(skill, /Resolve every destination through the config/);
-  assert.match(skill, /product purpose, target users, current direction[\s\S]*memory\/product\.md/);
-  assert.match(skill, /deploy\/runtime expectations, safe commands[\s\S]*(AGENTS\.md|memory\/stack\.md)/);
-  assert.match(skill, /architectural invariants[\s\S]*memory\/architecture\.md/);
-  assert.match(skill, /domain vocabulary[\s\S]*configured language path/);
-  assert.match(skill, /recurring pitfalls[\s\S]*memory\/lessons\.md/);
-  assert.match(skill, /branch\/release workflow[\s\S]*(AGENTS\.md|memory\/stack\.md)/);
-  assert.match(skill, /external systems[\s\S]*memory\/architecture\.md/);
+  assert.match(skill, /product purpose, target users, current direction[^\n]*memory\/product\.md/i);
+  assert.match(skill, /deploy\/runtime expectations, safe commands[^\n]*(AGENTS\.md|memory\/stack\.md)/i);
+  assert.match(skill, /architectural invariants[^\n]*memory\/architecture\.md/i);
+  assert.match(skill, /domain vocabulary[^\n]*configured language path/i);
+  assert.match(skill, /recurring pitfalls[^\n]*memory\/lessons\.md/i);
+  assert.match(skill, /branch\/release workflow[^\n]*(AGENTS\.md|memory\/stack\.md)/i);
+  assert.match(skill, /external systems[^\n]*memory\/architecture\.md/i);
   assert.match(skill, /decisions\/adrs/);
 });
 
@@ -177,7 +177,7 @@ test("setup skill flips setupState as the final act and offers a first-value pro
 
 test("setup skill keeps Refresh mode and lazy end-of-flow customization", async () => {
   const skill = await readFile(skillUrl, "utf8");
-  assert.match(skill, /### Refresh/);
+  assert.match(skill, /## Refresh/);
   assert.match(skill, /customization\.md/);
   assert.match(skill, /[Oo]therwise, do not read `customization\.md`/);
 });

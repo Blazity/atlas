@@ -11,12 +11,16 @@
       "packaged": "68bc9510c2bae2cea376b3a39996c5fb53a762264e284d8ebcd6d52284f094be"
     },
     ".ai/skills/atlas-setup/SKILL.md": {
-      "sha256": "844d63fe4ec3bef51c7c8389936be8690ba91bb6e96450ea10a8ff323a1acb06",
-      "packaged": "844d63fe4ec3bef51c7c8389936be8690ba91bb6e96450ea10a8ff323a1acb06"
+      "sha256": "72688671dd99b96d9d64efc35b49339d722b08b741dc40cc4cf8ffea3c7e8c6f",
+      "packaged": "72688671dd99b96d9d64efc35b49339d722b08b741dc40cc4cf8ffea3c7e8c6f"
     },
     ".ai/skills/atlas-setup/customization.md": {
       "sha256": "4dd8f5b2450925e713caded25aad967c1491f0810d18e277ed5c4797407213fd",
       "packaged": "4dd8f5b2450925e713caded25aad967c1491f0810d18e277ed5c4797407213fd"
+    },
+    ".ai/skills/atlas-setup/verification.md": {
+      "sha256": "8dd9d3e494258978c9fcf829f86998b5218f91220fec834afb689455780260fe",
+      "packaged": "8dd9d3e494258978c9fcf829f86998b5218f91220fec834afb689455780260fe"
     }
   }
 }

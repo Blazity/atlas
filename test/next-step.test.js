@@ -25,7 +25,8 @@ test("agentManagedBlock carries the documentation depersonalization rules", () =
 
 test("agentManagedBlock tells agents to read memory and vocabulary and to respect disabled paths", () => {
   const block = agentManagedBlock();
-  assert.match(block, /Before changing code, read the memory directory \(`paths\.memory`\) and the vocabulary file \(`paths\.language`\)/);
+  assert.match(block, /index in `paths\.memory`/);
+  assert.match(block, /vocabulary \(`paths\.language`\) relevant to the task/);
   assert.match(block, /A path set to `null` is disabled: do not create it\./);
 });
 

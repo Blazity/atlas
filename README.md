@@ -50,7 +50,11 @@ A short demo of `atlas init`, the handoff prompt, and `atlas doctor`.
 npx --yes @blazity-atlas/core@latest init
 ```
 
-One run scaffolds the workspace — config, vocabulary, memory, artifact directories, two managed skills, the AGENTS.md and CLAUDE.md entrypoints, and the agent symlinks — then prints a ready-to-paste handoff prompt. Your own coding agent takes it from there: it inspects the repository and fills the workspace with project-specific facts.
+Run `atlas init` to create the workspace and get a prompt for your coding agent. For an existing project that already has its own planning and review process, start with `atlas init --template minimal`.
+
+The setup agent inspects the project and tries one local workflow. If an existing test covers it, the agent can point to that test. When a check needs special setup or several steps, the agent can write a [project verification skill](skills/atlas-setup/verification.md) and try it from a clean starting state. For example, an export check might compare the downloaded file with the rows selected on screen.
+
+The project owns the resulting skill. Atlas maintains the setup instructions separately. A clean `atlas doctor` verifies the workspace structure. It never runs those checks or certifies application behavior.
 
 In a terminal, `init` runs interactively: it asks where the workspace should live (default `.ai`), previews every file before writing, and can launch a detected agent CLI (`claude`, `codex`, `cursor-agent`) with the handoff prompt.
 

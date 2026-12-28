@@ -11,7 +11,8 @@ Use this file to define canonical product and codebase terms for AI agents.
 | Built with Atlas | The category of separate products developed using the standard. | Delegating Atlas Core's own gate promises to it |
 | Workspace | The artifact tree that Atlas Core installs and `doctor` keeps healthy, located at the workspace root. | — |
 | Workspace root | The repo-relative directory holding the workspace — a user preference asked as init's first question, defaulting to `.ai`. | artifactRoot (config field name, not the concept), `.ai` (as a synonym — it is only the default) |
-| Template | A named bundle of path aliases controlling which conventional docs folders Atlas Core may migrate into the workspace (standard, library, app, monorepo, agency). | Preset (when the CLI bundle is meant) |
+| Template | A named starting configuration for paths, aliases and managed skills, including the minimal option. | Preset (when the CLI bundle is meant) |
+| Project verification skill | A project-owned procedure for exercising one behavior with local tools and observable results. | Managed setup instructions, doctor finding |
 | Preset | A methodology risk-review overlay applied during reviews (Agents, Platform, Workflow, Data migration). | Template (when the review overlay is meant) |
 | Fixable finding | A workspace deviation that `doctor --fix` repairs deterministically; its presence exits 1. | — |
 | Manual finding | A conflict requiring human resolution; its presence exits 2 and blocks all `--fix` repairs. | — |

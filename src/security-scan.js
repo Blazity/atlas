@@ -145,8 +145,9 @@ async function addDirectoryTargets(repoRoot, targets, relativeRoot, flags) {
   let entries;
   try {
     entries = await readdir(repoPath(repoRoot, root), { withFileTypes: true });
-  } catch {
-    return;
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
   }
 
   for (const entry of entries) {
@@ -191,7 +192,7 @@ function scanHiddenText(target, content, managedRegions) {
     findings.push(securityFinding({
       code: securityCodes.hiddenText,
       file: target.relativePath,
-      line: lineForOffset(content, comment.index),
+      line: comment.line,
       patternClass: "imperative-html-comment",
       summary: "contains an imperative instruction hidden in an HTML comment",
       remediation: "Delete hidden imperative comments or move legitimate guidance into visible text."
@@ -361,7 +362,8 @@ function scanAllowedTools(skillPath, content) {
   const grants = allowedToolsEntries(frontmatter.lines);
   const findings = [];
   for (const grant of grants) {
-    if (!broadToolGrantPattern().test(grant.value)) {
+    const names = grant.value.trim().replace(/^\[|\]$/gu, "").replace(/(["'])(.*?)\1/gu, "$2");
+    if (!broadToolGrantPattern().test(names)) {
       continue;
     }
     findings.push(securityFinding({
@@ -453,7 +455,7 @@ function allowedToolsEntries(lines) {
   const entries = [];
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
-    const inline = line.text.match(/^\s*allowed-tools\s*:\s*(.+?)\s*$/iu);
+    const inline = line.text.trimEnd().match(/^\s*allowed-tools\s*:\s*(.+?)\s*$/iu);
     if (inline) {
       entries.push({ value: inline[1], line: line.line });
       continue;
@@ -487,8 +489,9 @@ async function listSkillDirectories(repoRoot, skillsRoot) {
   let entries;
   try {
     entries = await readdir(repoPath(repoRoot, skillsRoot), { withFileTypes: true });
-  } catch {
-    return [];
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
   }
   return entries
     .filter((entry) => entry.isDirectory())
@@ -499,8 +502,9 @@ async function listFiles(repoRoot, relativeRoot) {
   let entries;
   try {
     entries = await readdir(repoPath(repoRoot, relativeRoot), { withFileTypes: true });
-  } catch {
-    return [];
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
   }
 
   const files = [];
@@ -515,18 +519,22 @@ async function listFiles(repoRoot, relativeRoot) {
   return files;
 }
 
-function htmlComments(content, managedRegions) {
-  const comments = [];
+function* htmlComments(content, managedRegions) {
   const commentPattern = /<!--[\s\S]*?-->/gu;
+  let line = 1;
+  let offset = 0;
+  let region = 0;
+  // Both lists are in source order. Each character and region is visited once.
   for (const match of content.matchAll(commentPattern)) {
+    while (offset < match.index) {
+      if (content[offset] === "\n") line += 1;
+      offset += 1;
+    }
+    while (region < managedRegions.length && managedRegions[region].end <= match.index) region += 1;
+    const inside = region < managedRegions.length && managedRegions[region].start <= match.index;
     const text = match[0];
-    comments.push({
-      text,
-      index: match.index,
-      managed: /<!--\s*(?:BEGIN|END)\s+ATLAS:/u.test(text) || isInsideManagedBlock(managedRegions, match.index)
-    });
+    yield { text, line, managed: inside || /<!--\s*(?:BEGIN|END)\s+ATLAS:/u.test(text) };
   }
-  return comments;
 }
 
 function imperativeHtmlComment(comment) {
@@ -541,10 +549,6 @@ function managedBlockRegions(content) {
     regions.push({ start: match.index, end: match.index + match[0].length });
   }
   return regions;
-}
-
-function isInsideManagedBlock(managedRegions, offset) {
-  return managedRegions.some((region) => offset >= region.start && offset < region.end);
 }
 
 function isNegatedDirective(line) {
@@ -598,7 +602,7 @@ function pathResolvesInsideWorkspace(value, repoRoot) {
     return false;
   }
   const relative = path.relative(path.resolve(repoRoot), path.resolve(repoRoot, value));
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
 function forEachLine(content, callback) {
@@ -631,23 +635,21 @@ function pushClauseSegment(clauses, line, start, end) {
   }
 }
 
-function lineForOffset(content, offset) {
-  return content.slice(0, offset).split("\n").length;
-}
-
 async function readTextTarget(repoRoot, relativePath) {
   try {
     return await readFile(repoPath(repoRoot, relativePath), "utf8");
-  } catch {
-    return null;
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
   }
 }
 
 async function fileStat(repoRoot, relativePath) {
   try {
     return await stat(repoPath(repoRoot, relativePath));
-  } catch {
-    return null;
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
   }
 }
 

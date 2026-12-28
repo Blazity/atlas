@@ -30,6 +30,7 @@ test("packed CLI initializes and doctors a temp repo", async () => {
     const compactSkill = await readFile(path.join(repo, ".ai/skills/atlas-compact/SKILL.md"), "utf8");
 
     assert.match(init.stdout, /Atlas init/);
+    assert.match(await readFile(path.join(repo, "AGENTS.md"), "utf8"), /Check every original requirement against observed behavior/);
     assert.match(doctor.stdout, /No issues found/);
     assert.match(skill, /name: atlas-setup/);
     assert.match(skill, /npx --yes @blazity-atlas\/core@latest init/);
@@ -82,6 +83,8 @@ test("package includes standalone managed skills but excludes Claude plugin meta
     assert(files.includes("skills/atlas-setup/customization.md"));
     assert(files.includes("skills/atlas-setup/verification.md"));
     assert(files.includes("skills/atlas-review/SKILL.md"));
+    assert(files.includes("skills/atlas-compact/SKILL.md"));
+    assert(files.includes("skills/atlas-propose/SKILL.md"));
     assert(!files.includes(".claude-plugin/plugin.json"));
   } finally {
     if (tarball) {

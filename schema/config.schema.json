@@ -16,7 +16,7 @@
     },
     "managedSkills": {
       "type": "array",
-      "items": { "enum": ["atlas-setup", "atlas-review", "atlas-compact"] },
+      "items": { "enum": ["atlas-setup", "atlas-review", "atlas-compact", "atlas-propose"] },
       "uniqueItems": true
     },
     "paths": {

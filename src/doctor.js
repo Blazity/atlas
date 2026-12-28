@@ -6,7 +6,6 @@ import { occupiedAliases, planConfigMigrations } from "./migrations.js";
 import {
   configPath,
   createConfigForTemplate,
-  enabledManagedSkills,
   isPathEnabled,
   normalizePath,
   resolveAliasDestination,
@@ -31,14 +30,9 @@ import { scanSecurityContext } from "./security-scan.js";
 import { compareVersions, packageVersion, parseVersion } from "./version.js";
 import {
   agentManagedBlock,
-  defaultCompactSkillMd,
-  defaultCustomizationMd,
   defaultClaudeMd,
   defaultConfigJson,
   defaultLanguageMd,
-  defaultReviewSkillMd,
-  defaultSetupSkillMd,
-  defaultVerificationMd,
   defaultMemoryReadme,
   managedBlockId,
   managedSkillFilesFor,
@@ -215,7 +209,7 @@ export async function adoptSkills(repoRoot) {
   const adopted = [];
   const files = {};
 
-  for (const [skillName, fileName] of managedSkillFilesFor(loaded.config)) {
+  for (const { skillName, fileName } of managedSkillFilesFor(loaded.config)) {
     const relativePath = managedFileRelativePath(loaded.config, skillName, fileName);
     const current = await readTextIfExists(repoPath(repoRoot, relativePath));
     if (current === null) {
@@ -421,69 +415,20 @@ async function addLegacySkillMigrationFindings(repoRoot, config, findings) {
   }
 }
 
-// One entry per managed skill file; a file is checked only when its skill is
-// enabled in the workspace config (managedSkills).
-const maintenanceSkillChecks = [
-  {
-    skillName: "atlas-setup",
-    fileName: "SKILL.md",
-    content: defaultSetupSkillMd,
-    missingCode: "missing-setup-skill",
-    staleCode: "stale-setup-skill",
-    description: "setup skill"
-  },
-  {
-    skillName: "atlas-setup",
-    fileName: "customization.md",
-    content: defaultCustomizationMd,
-    missingCode: "missing-customization-instructions",
-    staleCode: "stale-customization-instructions",
-    description: "setup customization instructions"
-  },
-  {
-    skillName: "atlas-setup",
-    fileName: "verification.md",
-    content: defaultVerificationMd,
-    missingCode: "missing-verification-instructions",
-    staleCode: "stale-verification-instructions",
-    description: "setup verification instructions"
-  },
-  {
-    skillName: "atlas-review",
-    fileName: "SKILL.md",
-    content: defaultReviewSkillMd,
-    missingCode: "missing-review-skill",
-    staleCode: "stale-review-skill",
-    description: "review skill"
-  },
-  {
-    skillName: "atlas-compact",
-    fileName: "SKILL.md",
-    content: defaultCompactSkillMd,
-    missingCode: "missing-compact-skill",
-    staleCode: "stale-compact-skill",
-    description: "compact skill"
-  }
-];
-
 async function addMaintenanceSkillFindings(repoRoot, config, findings, driftOptions) {
-  const enabled = new Set(enabledManagedSkills(config));
-  for (const { content, ...check } of maintenanceSkillChecks) {
-    if (!enabled.has(check.skillName)) {
-      continue;
-    }
-    await addManagedSkillFileFinding(repoRoot, config, findings, { ...driftOptions, ...check, content: content() });
+  for (const check of managedSkillFilesFor(config)) {
+    await addManagedSkillFileFinding(repoRoot, config, findings, { ...driftOptions, ...check });
   }
 }
 
 async function addManagedSkillFileFinding(repoRoot, config, findings, options) {
   const relativePath = managedFileRelativePath(config, options.skillName, options.fileName);
   const absolutePath = repoPath(repoRoot, relativePath);
-  const expectedContent = `${options.content}\n`;
+  const expectedContent = packagedSkillFileContent(options.skillName, options.fileName);
   const kind = await getPathKind(absolutePath);
 
   if (kind === "missing") {
-    findings.push(fixableFinding(options.missingCode, `${relativePath} is missing`, {
+    findings.push(fixableFinding(`missing-${options.code}`, `${relativePath} is missing`, {
       type: "write",
       relativePath,
       absolutePath,
@@ -507,7 +452,7 @@ async function addManagedSkillFileFinding(repoRoot, config, findings, options) {
   // running package is plain staleness and overwriting is safe. An adopted
   // baseline (hashes differ) protects the customization until the packaged
   // copy changes again. Anything else is an unrecorded local edit.
-  const staleFinding = () => fixableFinding(options.staleCode, `${relativePath} differs from the managed Atlas ${options.description} version`, {
+  const staleFinding = () => fixableFinding(`stale-${options.code}`, `${relativePath} differs from the managed Atlas ${options.description} version`, {
     type: "write",
     relativePath,
     absolutePath,

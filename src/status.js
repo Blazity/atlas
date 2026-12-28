@@ -324,12 +324,12 @@ async function collectMemoryFreshness(repoRoot, config, memoryArtifact, { io, me
   };
 }
 
-async function countsOnlyMemoryEntryProvider() {
+function countsOnlyMemoryEntryProvider() {
   return {
     provider: "counts-only",
     parsed: false,
     supported: false,
-    note: "Entry-level memory metadata is not parsed yet."
+    note: "This summary covers file counts and dates. See health.findings for entry-level advisories."
   };
 }
 
@@ -415,12 +415,7 @@ function emptyMemoryFreshness() {
     oldestDate: null,
     newestDate: null,
     lastCommitDate: null,
-    entryMetadata: {
-      provider: "counts-only",
-      parsed: false,
-      supported: false,
-      note: "Entry-level memory metadata is not parsed yet."
-    }
+    entryMetadata: countsOnlyMemoryEntryProvider()
   };
 }
 

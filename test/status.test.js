@@ -220,3 +220,23 @@ test("runStatus never calls write-capable io methods", async () => {
     assert.equal(writes.length, 0);
   });
 });
+
+test("status separates memory file counts from entry advisories in health", async () => {
+  await withTempRepo(async (directory) => {
+    await runCli(["init", "--ci"], { cwd: directory });
+    await writeFile(path.join(directory, ".ai/memory/contract.md"), [
+      "## Order retries",
+      "<!-- atlas: id=retry cites=missing-test.js -->",
+      "Retry requests reuse the order id."
+    ].join("\n"));
+    const status = await runCli(["status", "--json"], { cwd: directory });
+    assert.equal(status.exitCode, 0);
+    const { memoryFreshness, health } = JSON.parse(status.stdout);
+    assert.equal(health.classification, "clean");
+    assert.ok(health.findings.some((finding) => finding.code === "broken-citation" && finding.severity === "advisory"));
+    assert.equal(memoryFreshness.fileCount, 1);
+    assert.equal(memoryFreshness.entryMetadata.provider, "counts-only");
+    assert.match(memoryFreshness.entryMetadata.note, /health\.findings/);
+    assert.doesNotMatch(status.stdout, /Retry requests reuse/);
+  });
+});

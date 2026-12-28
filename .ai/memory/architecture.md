@@ -18,7 +18,7 @@ The CLI owns deterministic structure (scaffolding, path repair, symlink repair, 
 
 ## Managed skills
 
-The [managed file manifest](../../src/templates.js) covers setup, review and compact. Doctor uses [lockfile baselines](../decisions/adrs/0004-customization-aware-managed-skill-updates.md) to update untouched files and preserve local edits. Project verification skills live beside the managed skills and stay outside that manifest. Even a reset of managed files must preserve the project checks.
+The [managed file manifest](../../src/templates.js) covers setup, review, compact and the opt-in proposal skill. Omitting `managedSkills` preserves the three default skills. Doctor uses [lockfile baselines](../decisions/adrs/0004-customization-aware-managed-skill-updates.md) to update untouched files and preserve local edits. Project verification skills live beside the managed skills and stay outside that manifest. Even a reset of managed files must preserve the project checks.
 
 ## Agent launcher
 

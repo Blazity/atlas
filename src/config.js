@@ -6,7 +6,8 @@ const requiredPaths = ["language", "memory", "skills"];
 // Planning and review artifact directories. A workspace can disable any of them
 // by setting its path to null; doctor then neither requires nor creates it.
 export const optionalArtifactPaths = ["plans", "research", "decisions", "adrs", "results"];
-export const managedSkillNames = ["atlas-setup", "atlas-review", "atlas-compact"];
+const defaultManagedSkills = ["atlas-setup", "atlas-review", "atlas-compact"];
+export const managedSkillNames = [...defaultManagedSkills, "atlas-propose"];
 const setupStates = ["scaffolded", "configured"];
 const agentSurfaceNames = ["claude", "agents", "cursor"];
 const basePathAliases = {
@@ -98,9 +99,9 @@ export function isPathEnabled(config, key) {
   return typeof config.paths?.[key] === "string";
 }
 
-// Configs without managedSkills keep every managed skill, as before the field existed.
+// Adding an optional skill must not change existing workspaces on upgrade.
 export function enabledManagedSkills(config) {
-  return Array.isArray(config.managedSkills) ? [...config.managedSkills] : [...managedSkillNames];
+  return Array.isArray(config.managedSkills) ? [...config.managedSkills] : [...defaultManagedSkills];
 }
 
 export function getTemplateNames() {

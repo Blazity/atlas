@@ -17,6 +17,8 @@ export function agentManagedBlock(root = ".ai") {
     `${configReference} is the source of truth for AI artifact locations in this repository.`,
     "Start with the index in `paths.memory` (README.md). Read the entries and vocabulary (`paths.language`) relevant to the task. Check existing files if the index is incomplete.",
     "Use the linked check for the behavior you change, within the permissions for the task. Update it alongside intentional changes. Report unexpected differences before revising expectations.",
+    "Check every original requirement against observed behavior, including a counterexample. State any unverified scope.",
+    "Apply accepted amendments. If the request is missing, say so. A draft plan or passing test alone cannot establish what was requested.",
     "Before writing memory, vocabulary, skill outputs, or any plans, research, decisions, ADRs or results the config enables, resolve the destination through `artifactRoot`, `paths`, and `pathAliases`. A path set to `null` is disabled: do not create it.",
     `If an imported skill, template, or instruction mentions a different path, map it through ${configReference} before reading or writing files.`,
     `Do not create new documentation roots unless ${configReference} explicitly allows them.`,
@@ -60,40 +62,20 @@ export function defaultMemoryReadme() {
   ].join("\n");
 }
 
-// Canonical manifest of managed skill files. doctor's per-skill drift checks
-// and the context-size scan must both cover exactly this set.
+// Installation, drift diagnostics, baselines and context sizes share this manifest.
 export const managedSkillFiles = [
-  ["atlas-setup", "SKILL.md"],
-  ["atlas-setup", "customization.md"],
-  ["atlas-setup", "verification.md"],
-  ["atlas-review", "SKILL.md"],
-  ["atlas-compact", "SKILL.md"]
+  { skillName: "atlas-setup", fileName: "SKILL.md", code: "setup-skill", description: "setup skill" },
+  { skillName: "atlas-setup", fileName: "customization.md", code: "customization-instructions", description: "setup customization instructions" },
+  { skillName: "atlas-setup", fileName: "verification.md", code: "verification-instructions", description: "setup verification instructions" },
+  { skillName: "atlas-review", fileName: "SKILL.md", code: "review-skill", description: "review skill" },
+  { skillName: "atlas-compact", fileName: "SKILL.md", code: "compact-skill", description: "compact skill" },
+  { skillName: "atlas-propose", fileName: "SKILL.md", code: "proposal-skill", description: "proposal skill" }
 ];
 
 // The managed skill files a workspace installs, filtered by its managedSkills setting.
 export function managedSkillFilesFor(config) {
   const enabled = new Set(enabledManagedSkills(config));
-  return managedSkillFiles.filter(([skillName]) => enabled.has(skillName));
-}
-
-export function defaultSetupSkillMd() {
-  return readPackagedSkillFile("atlas-setup/SKILL.md");
-}
-
-export function defaultCustomizationMd() {
-  return readPackagedSkillFile("atlas-setup/customization.md");
-}
-
-export function defaultVerificationMd() {
-  return readPackagedSkillFile("atlas-setup/verification.md");
-}
-
-export function defaultReviewSkillMd() {
-  return readPackagedSkillFile("atlas-review/SKILL.md");
-}
-
-export function defaultCompactSkillMd() {
-  return readPackagedSkillFile("atlas-compact/SKILL.md");
+  return managedSkillFiles.filter(({ skillName }) => enabled.has(skillName));
 }
 
 // Packaged managed-skill file content as written to disk (trailing newline).

@@ -34,7 +34,7 @@ Atlas (by [Blazity](https://blazity.com)) gives the repository one place for all
 - 📦 **Builds on what you have** — config-driven path aliases adopt your existing docs folders instead of replacing them
 - 🩺 **Machine-checked** — `atlas doctor` verifies the structure in CI with frozen exit codes; `--fix` repairs drift deterministically
 - 📊 **One-screen status** — `atlas status` shows workspace health, artifact freshness, and context budgets; `--json` for scripting
-- 🔒 **Nothing leaves your repo** — no telemetry, no network calls, one dependency, plain files only
+- 🔒 **Local workspace checks** use plain files and send no telemetry. Update checks are opt-in.
 
 ## Feature showcase
 
@@ -53,6 +53,8 @@ npx --yes @blazity-atlas/core@latest init
 Run `atlas init` to create the workspace and get a prompt for your coding agent. For an existing project that already has its own planning and review process, start with `atlas init --template minimal`.
 
 The setup agent inspects the project and tries one local workflow. If an existing test covers it, the agent can point to that test. When a check needs special setup or several steps, the agent can write a [project verification skill](skills/atlas-setup/verification.md) and try it from a clean starting state. For example, an export check might compare the downloaded file with the rows selected on screen.
+
+When you ask an agent to verify a change, the default instructions tell it to check the original requirements and accepted amendments against observed behavior. For an export of selected rows, try both a selected and an unselected row. Report whether each appears. If you only exercised the API, the browser download is still unverified.
 
 The project owns the resulting skill. Atlas maintains the setup instructions separately. A clean `atlas doctor` verifies the workspace structure. It never runs those checks or certifies application behavior.
 
@@ -98,13 +100,21 @@ Our deployment checks this path before routing traffic.
 
 All fields are optional. Use repository-relative paths separated by commas without spaces. A retired entry can point to its replacement with `superseded-by=other-id`. Keep that id unique across the workspace.
 
-Doctor reports missing citations, invalid dates, entries last verified more than 90 calendar days ago (UTC), duplicate ids, identical active text and broken or circular replacement links. These are local advisories. They never change the exit code, rewrite notes or send them elsewhere. A file's presence alone cannot establish that a decision still holds.
+Doctor reports missing citations, invalid dates, entries last verified more than 90 calendar days ago (UTC), duplicate ids, identical active text and broken or circular replacement links. These are local advisories. They never change the exit code, rewrite notes or send them elsewhere. In `atlas status --json`, see `health.findings` for these advisories. The `memoryFreshness` summary reports file counts and dates. A file's presence alone cannot establish that a decision still holds.
 
 ## Lean workspaces
 
 The planning and review workflow is optional. `atlas init --template minimal` scaffolds only memory, vocabulary, the `AGENTS.md` block and the setup and compact skills; the plans, research, decisions, ADR and results paths are set to `null` in `.ai/config.json`, and `atlas-review` is not installed. Doctor treats a `null` path as disabled: it neither requires nor recreates it.
 
-Any workspace can do the same selectively. Set individual paths to `null`, and list the skills to keep in `managedSkills` (for example `["atlas-setup", "atlas-compact"]`). Without `managedSkills`, all three managed skills stay installed.
+Any workspace can do the same selectively. Set individual paths to `null`, and list the skills to keep in `managedSkills` (for example `["atlas-setup", "atlas-compact"]`). When the field is absent, Atlas manages `atlas-setup`, `atlas-review` and `atlas-compact`.
+
+### Optional change proposals
+
+Use [`atlas-propose`](skills/atlas-propose/SKILL.md) when a decision changes how a feature should work. For example, should retrying an order after a timeout create a new order? The proposal names what must stay compatible, shows where the options differ and gives one check to settle the decision. It stays in chat unless you ask to save it to an enabled planning path. Routine work needs no proposal.
+
+To install it locally, append `"atlas-propose"` to the existing `managedSkills` list in your workspace config. If the field is absent, set it to `["atlas-setup", "atlas-review", "atlas-compact", "atlas-propose"]` to preserve the defaults.
+
+With the minimal template, keep just `["atlas-setup", "atlas-compact", "atlas-propose"]`. Save the config and commit it before running `atlas doctor --fix` in a clean worktree. Invoke `/atlas-propose` or ask your agent to read `atlas-propose/SKILL.md` under the configured skills directory. The Claude plugin also includes the skill for manual invocation. Removing a skill from the list stops Atlas from managing it. It leaves any installed files in place.
 
 ## Workspace status
 
@@ -167,7 +177,7 @@ Context-size advisories watch the files agents actually load — `AGENTS.md`, `C
 
 ## Updating
 
-`atlas update` checks npm for a newer release — the only Atlas command that touches the network, and only when you run it — and prints the pinned upgrade command. `doctor --check-updates` runs the same check as a non-blocking advisory. `doctor` itself never goes online, so CI stays deterministic and offline.
+`atlas update` checks npm for a newer release and prints the pinned upgrade command. `doctor --check-updates` runs the same check as an advisory. Both require explicit invocation. A plain `atlas doctor` runs offline.
 
 The workspace records how it was written, and `doctor` uses both records:
 
@@ -186,7 +196,7 @@ Run `atlas doctor` to see the aliases and `atlas init --dry-run` to preview file
 
 ## Reviews that leave a verdict
 
-The second managed skill, `atlas-review`, walks AI-assisted work through five modes — Intake, Plan, Review, Gate, Postmortem — and writes its verdict (pass / conditional pass / fail, with evidence, risks, and an owner) into `.ai/results/`, where the next agent run and the next human can find it. A review that leaves no artifact doesn't count as a review.
+For a formal review, `atlas-review` provides five modes (Intake, Plan, Review, Gate, Postmortem). It records a verdict with evidence, risks and an owner in the configured results directory. A proposal or an ordinary verification check does not require this workflow.
 
 Claude Code users run `/atlas-review`. Any other agent gets the same behavior from one instruction: *"read `.ai/skills/atlas-review/SKILL.md`"*.
 
@@ -222,7 +232,7 @@ It does **not** run your tests, evals, or policy checks (execution gates are whe
 
 ## Privacy
 
-The CLI runs locally, makes no network calls at runtime, sends no telemetry, and has exactly one dependency ([@clack/prompts](https://www.npmjs.com/package/@clack/prompts) for the interactive terminal UI). Everything it writes is a plain file in your repository. The scaffolded documentation rules also require durable artifacts to stay depersonalized — memory that is safe to commit and safe to publish.
+The CLI sends no telemetry. Workspace checks run locally. Only an explicit update check contacts npm. Atlas has one runtime dependency ([@clack/prompts](https://www.npmjs.com/package/@clack/prompts) for the interactive terminal UI). Review project context for private information before committing it.
 
 ## Requirements
 

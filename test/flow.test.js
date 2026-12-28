@@ -513,3 +513,43 @@ test("a config edit during migration confirmation cancels the stale plan", async
     assert.equal(await readFile(file, "utf8"), edited);
   });
 });
+
+test("interactive setup shows and launches the configured skill after a legacy alias migration", async () => {
+  await withTempRepo(async (cwd) => {
+    const config = createConfigForTemplate("standard");
+    config.atlasVersion = "0.3.0";
+    config.pathAliases = { "docs/superpowers/plans": "plans" };
+    config.paths.skills = "tools";
+    await mkdir(path.join(cwd, ".ai"));
+    await writeFile(path.join(cwd, ".ai/config.json"), JSON.stringify(config));
+    await commitAll(cwd);
+
+    const messages = [];
+    const launches = [];
+    const io = makeIo({
+      confirm: async () => true,
+      outro: (text) => messages.push(text),
+      detectAgents: () => [{ name: "codex", bin: "codex" }],
+      select: async () => "codex",
+      launchAgent: async (agent, prompt) => {
+        launches.push(prompt);
+        return { code: 0, signal: null };
+      }
+    });
+    assert.equal(await runInteractiveInit({ cwd, color: false, io }), 0);
+    const updated = JSON.parse(await readFile(path.join(cwd, ".ai/config.json"), "utf8"));
+    assert.deepEqual(updated.pathAliases, { "docs/plans": "plans" });
+    assert.equal(updated.paths.skills, "tools");
+    assert.equal(launches.length, 1);
+    assert.match(launches[0], /Read \.ai\/tools\/atlas-setup\/SKILL\.md/);
+    await stat(path.join(cwd, ".ai/tools/atlas-setup/SKILL.md"));
+
+    assert.equal(await runInteractiveInit({ cwd, color: false, io }), 0);
+    assert.equal(launches.length, 1);
+    assert.equal(messages.length, 2);
+    for (const text of messages) {
+      assert.match(text, /Read \.ai\/tools\/atlas-setup\/SKILL\.md/);
+      assert.doesNotMatch(text, /\.ai\/skills\//);
+    }
+  });
+});

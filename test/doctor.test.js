@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { runCli } from "../src/cli.js";
 import { createDefaultConfig } from "../src/config.js";
 import { applyFixes, collectDoctorFindings, finalizeWorkspaceMetadata } from "../src/doctor.js";
-import { managedSkillFiles } from "../src/templates.js";
+import { managedSkillFilesFor } from "../src/templates.js";
 import { commitAll, createGitRepo } from "./helpers/git.js";
 
 const execFileAsync = promisify(execFile);
@@ -712,11 +712,11 @@ test("doctor --json carries context-size details for agent consumption", async (
   });
 });
 
-test("init scaffolds every file in the managed-skill manifest", async () => {
+test("init scaffolds every file selected by the default workspace", async () => {
   await withTempRepo(async (directory) => {
     await runCli(["init"], { cwd: directory });
 
-    for (const [skillName, fileName] of managedSkillFiles) {
+    for (const { skillName, fileName } of managedSkillFilesFor(createDefaultConfig())) {
       const skillPath = path.join(directory, ".ai/skills", skillName, fileName);
       await stat(skillPath);
     }

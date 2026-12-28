@@ -4,7 +4,9 @@ Choose one behavior that matters to this project. A fresh agent should be able t
 
 ## Find the gap
 
-Read the nearest test and its assertions. Identify what it exercises, what it replaces with doubles and what it leaves unchecked. Confirm the intended outcome from the project's contract, tests or a confirmed decision. A passing build alone says little about what a user sees.
+Check every original requirement against observed behavior, including a counterexample. State any unverified scope.
+
+Read the request and its accepted amendments. A draft plan may be outdated. If the source is missing, name the gap and limit your claims to the behavior you observed. Read the nearest test and its assertions. Identify what it exercises, what it replaces with doubles and what it leaves unchecked. A test can pass while asserting the wrong behavior.
 
 - If an existing check is sufficient, run it and point to it. Do not copy its steps into a new skill.
 - If the outcome is unclear, surface the conflicting evidence. Ask only if the answer changes the check.

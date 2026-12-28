@@ -51,7 +51,7 @@ export function summarizeDoctorPass(findings) {
 
 export async function runInteractiveInit({ cwd, templateName = "standard", color = true, force = false, here = false, root, io = {} }) {
   // The io seam lets tests drive prompts and agent launches without a TTY.
-  const ui = { isCancel, text, confirm, select, detectAgents, launchAgent, gitInit, ...io };
+  const ui = { isCancel, cancel, text, confirm, select, detectAgents, launchAgent, gitInit, ...io };
 
   await animateLogo(process.stdout, { color });
   const theme = makeTheme({ color });
@@ -59,37 +59,18 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
 
   intro("atlas init");
 
-  if (!(await isGitRepo(cwd))) {
-    note("Atlas needs a git repository to scaffold into.", "no git repository");
-    const initRepo = await ui.confirm({ message: "Initialize a git repository here?", initialValue: false });
-    if (ui.isCancel(initRepo)) {
-      cancel("Cancelled. Nothing written.");
-      return 130;
-    }
-    if (!initRepo) {
-      cancel("Nothing written. Run git init first, then atlas init.");
-      return 2;
-    }
-    try {
-      await ui.gitInit(cwd);
-    } catch (error) {
-      cancel(`Could not initialize a git repository: ${error?.message ?? error}. Nothing written.`);
-      return 2;
-    }
-    log.success("Initialized empty git repository.");
-  }
-
-  if (!here) {
+  const inRepo = await isGitRepo(cwd);
+  if (inRepo && !here) {
     const location = await isRepoSubdirectory(cwd);
     if (location.subdirectory) {
       note(`This directory is inside ${location.toplevel}.`, "repository root");
       const proceed = await ui.confirm({ message: "Scaffold a nested workspace here instead of at the root?", initialValue: false });
       if (ui.isCancel(proceed)) {
-        cancel("Cancelled. Nothing written.");
+        ui.cancel("Cancelled. Nothing written.");
         return 130;
       }
       if (!proceed) {
-        cancel("Nothing written. Run atlas init from the repository root.");
+        ui.cancel("Nothing written. Run atlas init from the repository root.");
         return 0;
       }
     }
@@ -97,9 +78,31 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
 
   const workspaceRoot = await resolveWorkspaceRoot(ui, cwd, root);
   if (workspaceRoot === null) {
-    cancel("Cancelled. Nothing written.");
+    ui.cancel("Cancelled. Nothing written.");
     return 130;
   }
+
+  if (!inRepo) {
+    note("Atlas needs a git repository to scaffold into.", "no git repository");
+    const initRepo = await ui.confirm({ message: "Initialize a git repository here?", initialValue: false });
+    if (ui.isCancel(initRepo)) {
+      ui.cancel("Cancelled. Nothing written.");
+      return 130;
+    }
+    if (!initRepo) {
+      ui.cancel("Nothing written. Run git init first, then atlas init.");
+      return 2;
+    }
+    try {
+      await ui.gitInit(cwd);
+    } catch (error) {
+      ui.cancel(`Could not initialize a git repository: ${error?.message ?? error}. No Atlas files written.`);
+      return 2;
+    }
+    log.success("Initialized empty git repository.");
+  }
+
+  const noWrites = inRepo ? "Nothing written." : "Git repository initialized. No Atlas files written.";
 
   const scan = spinner();
   scan.start("scanning repository…");
@@ -110,7 +113,7 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
     for (const conflict of plan.conflicts) {
       log.error(`[${conflict.code}] ${conflict.message}`);
     }
-    cancel("Manual conflicts must be resolved before Atlas can write. Nothing written.");
+    ui.cancel(`Manual conflicts must be resolved before Atlas can write. ${noWrites}`);
     return 2;
   }
 
@@ -126,11 +129,11 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
       note("Your git worktree has uncommitted changes.", "dirty worktree");
       const proceed = await ui.confirm({ message: "Write Atlas files anyway?", initialValue: false });
       if (ui.isCancel(proceed)) {
-        cancel("Cancelled. Nothing written.");
+        ui.cancel(`Cancelled. ${noWrites}`);
         return 130;
       }
       if (!proceed) {
-        cancel("Cancelled. Nothing written.");
+        ui.cancel(`Cancelled. ${noWrites}`);
         return 0;
       }
     }
@@ -140,11 +143,11 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
 
   const ok = await ui.confirm({ message: `Write ${plan.actions.length} files to ${plan.root}/?`, initialValue: true });
   if (ui.isCancel(ok)) {
-    cancel("Cancelled. Nothing written.");
+    ui.cancel(`Cancelled. ${noWrites}`);
     return 130;
   }
   if (!ok) {
-    cancel("Cancelled. Nothing written.");
+    ui.cancel(`Cancelled. ${noWrites}`);
     return 0;
   }
 

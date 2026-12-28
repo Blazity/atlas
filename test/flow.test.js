@@ -199,6 +199,7 @@ test("declining the git-init prompt in a non-repo exits 2 and creates no repo", 
   await withTempDir(async (dir) => {
     const confirms = [];
     const io = makeIo({
+      text: async () => ".ai",
       confirm: async ({ message }) => {
         confirms.push(message);
         return false;
@@ -217,6 +218,7 @@ test("declining the git-init prompt in a non-repo exits 2 and creates no repo", 
 test("cancelling the git-init prompt in a non-repo exits 130 and creates no repo", async () => {
   await withTempDir(async (dir) => {
     const io = makeIo({
+      text: async () => ".ai",
       confirm: async () => CANCEL
     });
 
@@ -226,6 +228,34 @@ test("cancelling the git-init prompt in a non-repo exits 130 and creates no repo
     await assert.rejects(stat(path.join(dir, ".git")), /ENOENT/);
   });
 });
+
+test("cancelling the workspace root leaves a new directory outside Git", async () => {
+  await withTempDir(async (cwd) => {
+    const io = makeIo({ text: async () => CANCEL });
+    assert.equal(await runInteractiveInit({ cwd, color: false, io }), 130);
+    await assert.rejects(stat(path.join(cwd, ".git")), /ENOENT/);
+  });
+});
+
+for (const [action, answer, expectedExit] of [["declining", false, 0], ["cancelling", CANCEL, 130]]) {
+  test(`${action} the Atlas write reports that Git was initialized`, async () => {
+    await withTempDir(async (cwd) => {
+      const messages = [];
+      const io = makeIo({
+        text: async () => ".ai",
+        confirm: async ({ message }) => message.startsWith("Initialize") ? true : answer,
+        cancel: (message) => messages.push(message)
+      });
+
+      assert.equal(await runInteractiveInit({ cwd, color: false, io }), expectedExit);
+      assert.equal(messages.length, 1);
+      assert.match(messages[0], /Git repository initialized\. No Atlas files written\./);
+      assert.ok((await stat(path.join(cwd, ".git"))).isDirectory());
+      await assert.rejects(stat(path.join(cwd, ".ai")), /ENOENT/);
+      await assert.rejects(stat(path.join(cwd, "AGENTS.md")), /ENOENT/);
+    });
+  });
+}
 
 test("a failing git init exits 2 and creates no workspace", async () => {
   await withTempDir(async (dir) => {

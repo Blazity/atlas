@@ -244,7 +244,7 @@ test("doctor --fix --reset-skills overwrites customized skills", async () => {
     const fix = await runCli(["doctor", "--fix", "--reset-skills"], { cwd: directory });
     assert.equal(fix.exitCode, 0);
     const skill = await readFile(path.join(directory, setupSkillPath), "utf8");
-    assert.doesNotMatch(skill, /local edit/);
+    assert.equal(skill, await readFile(new URL("../skills/atlas-setup/SKILL.md", import.meta.url), "utf8"));
     assert.equal((await readLock(directory)).files[setupSkillPath].sha256, sha256(skill));
   });
 });

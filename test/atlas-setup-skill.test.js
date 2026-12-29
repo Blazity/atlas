@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
+import { packageVersion } from "../src/version.js";
+
 import { runCli } from "../src/cli.js";
 import { createGitRepo } from "./helpers/git.js";
 
@@ -22,18 +24,19 @@ async function withTempRepo(fn) {
 
 test("setup skill keeps the deterministic bootstrap contract", async () => {
   const skill = await readFile(skillUrl, "utf8");
-  assert.match(skill, /npx --yes @blazity-atlas\/core@latest init/);
-  assert.match(skill, /npx --yes @blazity-atlas\/core@latest doctor/);
+  assert.ok(skill.includes(`@blazity-atlas/core@${packageVersion}`));
+  assert.doesNotMatch(skill, /@latest/);
   assert.match(skill, /doctor --fix/);
   assert.match(skill, /dirty worktree/);
   assert.match(skill, /Do not use `--force` automatically/);
   assert.match(skill, /manual conflicts/);
 });
 
-test("setup skill prefers a locally installed CLI before the network fallback", async () => {
+test("setup skill requires the local CLI version check before running doctor", async () => {
   const skill = await readFile(skillUrl, "utf8");
-  assert.match(skill, /npx --no-install @blazity-atlas\/core doctor/);
-  assert.match(skill, /fall back to the published package/i);
+  assert.match(skill, /atlas --version/);
+  assert.match(skill, /node bin\/atlas\.js --version/);
+  assert.ok(skill.indexOf("atlas --version") < skill.indexOf("Run `doctor`"));
   assert.match(skill, /re-read this skill file/);
 });
 

@@ -1,20 +1,32 @@
 ---
 name: atlas-setup
 description: Set up or refresh Atlas project context, record a decision, or teach a fresh agent how to verify a local workflow.
+metadata:
+  atlas-cli-version: "0.7.0-dev.0"
 ---
 
 # Set up Atlas
+
+## CLI version
+
+Use only `@blazity-atlas/core@0.7.0-dev.0`. Run the project's local `atlas --version` (in Atlas Core, `node bin/atlas.js --version`). Require an exact match, including any prerelease suffix. Reuse the same executable throughout.
+
+On mismatch, stop before writes. Show both versions. Offer to upgrade the CLI to this pin or downgrade this skill to the installed CLI’s release. Reverse the choices for a newer CLI. If the CLI is missing, offer to install the exact package above. Wait for approval.
+
+Preserve local edits. Use the complete skill from the matching package or plugin, including its references. Explain any unavailable option. Never relabel a skill, force a repair or use the CLI to move documents. Reload the skill and verify the match before resuming.
+
+## Scope
 
 The CLI manages workspace structure. The agent learns how the project works. For a focused refresh, limit discovery and edits to the affected behavior.
 
 ## Phase 1. Deterministic Bootstrap
 
-Use the repository's pinned CLI. In Atlas Core itself run `node bin/atlas.js`. In a consumer project start with `npx --no-install @blazity-atlas/core doctor`. Fall back to the published package (`npx --yes @blazity-atlas/core@latest doctor`) only if Atlas is absent locally and the project permits it. Use the same CLI for the remaining commands.
+Run `doctor` from the repository root with the verified CLI.
 
 - Before running `init` or `doctor --fix`, check for existing workflows such as Superpowers, project skills or an architecture decision record (ADR) index.
 - Older CLIs can move documents. Before every `init` or `doctor --fix`, run `init --dry-run` with the same CLI, template and root. If the preview shows `Would move`, fails or is unavailable, stop before writing. Report the blocker. Use a compatible CLI only if the project permits it and repeat the preview. Even approved moves belong to the agent.
-- Start in the Git repository root. For a new workspace run `init` (published fallback `npx --yes @blazity-atlas/core@latest init`). Choose `--template minimal` when the project already handles planning and review.
-- Only fixable or manual findings block setup. Advisory findings do not count as unclean. For fixable drift, inspect the proposed repairs before using `doctor --fix` (published fallback `npx --yes @blazity-atlas/core@latest doctor --fix`). Respect a dirty worktree refusal. Do not use `--force` automatically. Report manual conflicts before editing.
+- Start in the Git repository root. For a new workspace run `init`. Choose `--template minimal` when the project already handles planning and review.
+- Only fixable or manual findings block setup. Advisory findings do not count as unclean. For fixable drift, inspect the proposed repairs before using `doctor --fix`. Respect a dirty worktree refusal. Do not use `--force` automatically. Report manual conflicts before editing.
 - Rerun `doctor` after repairs. If a repair changed this skill, re-read this skill file before continuing.
 
 ## Phase 2. Understand one task

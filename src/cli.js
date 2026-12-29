@@ -13,7 +13,7 @@ import { exitCodeForFindings, formatFindings, serializeFinding } from "./output.
 import { describeDirtyStatus, fileExists, gitStatus, isGitRepo } from "./repo.js";
 import { runStatus } from "./status.js";
 import { runUpdateCheck, updateAdvisoryFinding } from "./update.js";
-import { packageVersion } from "./version.js";
+import { initCommand, packageVersion } from "./version.js";
 import { detectMode } from "./ui/runtime.js";
 import { runInteractiveInit } from "./ui/flow.js";
 import { colorizeDoctorOutput, doctorMark, offerContextSizeHandoff } from "./ui/doctor.js";
@@ -177,7 +177,7 @@ export async function runCli(argv = process.argv.slice(2), options = {}) {
       if (classifyFindings(findings) === "fixable" && !(await workspaceInitialized(cwd))) {
         return {
           exitCode: 1,
-          stdout: "Atlas doctor handoff\n\nAtlas is not set up in this repository.\nRun: npx --yes @blazity-atlas/core@latest init\n",
+          stdout: `Atlas doctor handoff\n\nAtlas is not set up in this repository.\nRun: ${initCommand}\n`,
           stderr: ""
         };
       }
@@ -227,7 +227,7 @@ export async function runCli(argv = process.argv.slice(2), options = {}) {
     if (classifyFindings(findings) === "fixable" && !(await workspaceInitialized(cwd))) {
       return {
         exitCode: 1,
-        stdout: "Atlas doctor\n\nAtlas is not set up in this repository.\nRun: npx --yes @blazity-atlas/core@latest init\n",
+        stdout: `Atlas doctor\n\nAtlas is not set up in this repository.\nRun: ${initCommand}\n`,
         stderr: ""
       };
     }

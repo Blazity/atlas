@@ -1,15 +1,23 @@
 ---
 name: atlas-compact
 description: Use when AI context needs cleanup — atlas doctor context-size advisories, an oversized AGENTS.md or CLAUDE.md, bloated memory or vocabulary files, or durable docs that need compaction, relocation, or dedup
+metadata:
+  atlas-cli-version: "0.7.0-dev.0"
 ---
 
 # Compact AI Context
 
+## CLI version
+
+Use only `@blazity-atlas/core@0.7.0-dev.0`. Run the project's local `atlas --version` (in Atlas Core, `node bin/atlas.js --version`). Require an exact match, including any prerelease suffix. Reuse the same executable throughout.
+
+On mismatch, stop before writes. Show both versions. Offer to upgrade the CLI to this pin or downgrade this skill to the installed CLI’s release. Reverse the choices for a newer CLI. If the CLI is missing, offer to install the exact package above. Wait for approval.
+
+Preserve local edits. Use the complete skill from the matching package or plugin, including its references. Explain any unavailable option. Never relabel a skill, force a repair or use the CLI to move documents. Reload the skill and verify the match before resuming.
+
 ## Overview
 
 Use this skill when `atlas doctor` reports context-size advisories or AI-facing context files grow oversized. The published CLI owns deterministic measurement — which files count, their sizes, thresholds, and statuses. This skill owns semantic judgment — what to cut, move, merge, or keep. Never reimplement measurement, guess sizes, or invent thresholds.
-
-Call the CLI through `npx`, preferring a locally installed `@blazity-atlas/core` (`npx --no-install @blazity-atlas/core …`) and falling back to the published package only when none is installed. Every `npx --yes @blazity-atlas/core@latest …` command in this skill is the fallback spelling of that rule, not an instruction to skip the local copy.
 
 This skill edits content only. Structure repair — directories, config, symlinks, managed files — stays with `doctor --fix`.
 
@@ -20,19 +28,19 @@ Run the phases below in order.
 From the repository root, run:
 
 ```bash
-npx --no-install @blazity-atlas/core doctor
+atlas doctor
 ```
 
 Follow the result before compacting anything:
 
 - Manual findings (exit 2): summarize the conflicts and stop.
-- Fixable drift (exit 1): offer `npx --yes @blazity-atlas/core@latest doctor --fix` first — structure repair precedes compaction. If `--fix` refuses because of a dirty worktree, ask the user whether to commit, stash, or explicitly rerun with `--force`; never use `--force` automatically.
+- Fixable drift (exit 1): follow the setup skill’s preview and repair checks before `atlas doctor --fix`. If the worktree is dirty, report the pending repair. Never use `--force` automatically.
 - No context-size advisory and no user-named target: report that the AI context is within thresholds and stop.
 
 Capture the authoritative per-file worklist:
 
 ```bash
-npx --no-install @blazity-atlas/core doctor --handoff context-size
+atlas doctor --handoff context-size
 ```
 
 Treat its entry lines as the worklist; do not re-measure by hand.
@@ -64,7 +72,7 @@ Apply approved edits only. Preserve the AGENTS.md managed block, user rules, com
 
 ## Phase 5 — Re-verify
 
-1. Rerun `npx --no-install @blazity-atlas/core doctor` — actually run it, never assume the result.
+1. Rerun `atlas doctor` and inspect the result.
 2. Show before/after context-size lines. The exit code must be unchanged or better.
 3. Advisories never affect exit codes; do not chase zero warnings at the cost of deleting real guidance. If a file still warns after one bounded iteration, record the residual as accepted with a reason.
 4. Suggest a commit of the compaction result.

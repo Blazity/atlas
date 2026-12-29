@@ -13,11 +13,10 @@ import {
 } from "./doctor.js";
 import { serializeFinding } from "./output.js";
 import { repoPath } from "./repo.js";
-import { compareVersions, packageVersion, parseVersion } from "./version.js";
+import { compareVersions, initCommand, packageVersion, parseVersion } from "./version.js";
 import { makeTheme } from "./ui/theme.js";
 
 const execFileAsync = promisify(execFile);
-const initCommand = "npx --yes @blazity-atlas/core@latest init";
 const invalidConfigIdentityNote = "Identity fields are unknown because .ai/config.json is invalid.";
 const gitLogDatePrefix = "ATLAS_STATUS_DATE ";
 const defaultIo = { execFile: execFileAsync, readFile, readdir, stat };

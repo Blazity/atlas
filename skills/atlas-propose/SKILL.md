@@ -2,9 +2,21 @@
 name: atlas-propose
 description: Draft a proposal when a change needs a decision about scope, architecture, compatibility, data or side effects. Use only on request.
 disable-model-invocation: true
+metadata:
+  atlas-cli-version: "0.7.0-dev.0"
 ---
 
 # Propose a change
+
+## CLI version
+
+Use only `@blazity-atlas/core@0.7.0-dev.0`. Run the project's local `atlas --version` (in Atlas Core, `node bin/atlas.js --version`). Require an exact match, including any prerelease suffix. Reuse the same executable throughout.
+
+On mismatch, stop before writes. Show both versions. Offer to upgrade the CLI to this pin or downgrade this skill to the installed CLI’s release. Reverse the choices for a newer CLI. If the CLI is missing, offer to install the exact package above. Wait for approval.
+
+Preserve local edits. Use the complete skill from the matching package or plugin, including its references. Explain any unavailable option. Never relabel a skill, force a repair or use the CLI to move documents. Reload the skill and verify the match before resuming.
+
+## Draft
 
 Skip the proposal for routine, unambiguous work. Reuse the existing issue or request and its accepted amendments. Inspect the relevant contract, code and tests before asking a question. Flag missing sources and separate assumptions from established constraints.
 

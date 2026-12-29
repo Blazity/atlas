@@ -10,8 +10,8 @@ test("compact skill splits measurement from judgment and runs the CLI local-firs
   assert.match(skill, /CLI owns deterministic measurement/);
   assert.match(skill, /skill owns semantic judgment/);
   assert.match(skill, /Never reimplement measurement/);
-  assert.match(skill, /npx --no-install @blazity-atlas\/core/);
-  assert.match(skill, /fallback spelling of that rule/);
+  assert.match(skill, /atlas --version/);
+  assert.doesNotMatch(skill, /@latest/);
   assert.match(skill, /doctor --handoff context-size/);
 });
 
@@ -27,7 +27,7 @@ test("compact skill proposes before editing and re-verifies with doctor", async 
   assert.match(skill, /per-file plan before touching anything/);
   assert.match(skill, /Never rewrite silently/);
   assert.match(skill, /explicit approval/);
-  assert.match(skill, /Rerun `npx --no-install @blazity-atlas\/core doctor`/);
+  assert.match(skill, /Rerun `atlas doctor`/);
   assert.match(skill, /before\/after context-size lines/);
   assert.match(skill, /do not chase zero warnings/);
 });

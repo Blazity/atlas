@@ -190,3 +190,15 @@ test("customization workflow ties its knobs to the config", async () => {
   assert.match(customization, /agentSurfaces/);
   assert.doesNotMatch(customization, /enabled workflow areas/);
 });
+
+test("setup stops legacy CLI moves and verifies newly selected skills after repairs", async () => {
+  const skill = await readFile(skillUrl, "utf8");
+  const customization = await readFile(customizationUrl, "utf8");
+  assert.match(skill, /init --dry-run/);
+  assert.match(skill, /Would move/);
+  assert.match(skill, /stop before writing/i);
+  assert.match(skill, /Move only the approved files yourself/);
+  assert.match(customization, /doctor --fix/);
+  assert.match(customization, /[Rr]erun `doctor`/);
+  assert.match(customization, /verify.*newly enabled skill/i);
+});

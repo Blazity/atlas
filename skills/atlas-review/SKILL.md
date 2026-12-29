@@ -2,14 +2,14 @@
 name: atlas-review
 description: Use when an AI tool idea, plan, implementation, release, or incident needs an Atlas review — deciding whether to build, planning, challenging a plan or implementation, gating a release or promotion, or running a postmortem
 metadata:
-  atlas-cli-version: "0.7.0-dev.0"
+  atlas-cli-version: "0.7.0"
 ---
 
 # Atlas Review
 
 ## CLI version
 
-Match `@blazity-atlas/core@0.7.0-dev.0` exactly, including prerelease suffixes. Check local `atlas --version` (Atlas Core: `node bin/atlas.js --version`). Reuse that executable.
+Match `@blazity-atlas/core@0.7.0` exactly, including prerelease suffixes. Check local `atlas --version` (Atlas Core: `node bin/atlas.js --version`). Reuse that executable.
 
 Mismatch? Stop before writes. Show both versions. Offer to upgrade the CLI or downgrade this skill to match. Reverse for a newer CLI. Offer the pinned CLI if missing. Explain unavailable options. Wait for approval.
 

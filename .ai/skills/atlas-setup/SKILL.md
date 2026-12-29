@@ -2,14 +2,14 @@
 name: atlas-setup
 description: Set up or refresh Atlas project context, record a decision, or teach a fresh agent how to verify a local workflow.
 metadata:
-  atlas-cli-version: "0.7.0-dev.0"
+  atlas-cli-version: "0.7.0"
 ---
 
 # Set up Atlas
 
 ## CLI version
 
-Match `@blazity-atlas/core@0.7.0-dev.0` exactly, including prerelease suffixes. Check local `atlas --version` (Atlas Core: `node bin/atlas.js --version`). Reuse that executable.
+Match `@blazity-atlas/core@0.7.0` exactly, including prerelease suffixes. Check local `atlas --version` (Atlas Core: `node bin/atlas.js --version`). Reuse that executable.
 
 Mismatch? Stop before writes. Show both versions. Offer to upgrade the CLI or downgrade this skill to match. Reverse for a newer CLI. Offer the pinned CLI if missing. Explain unavailable options. Wait for approval.
 

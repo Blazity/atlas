@@ -137,7 +137,7 @@ With the minimal template, keep just `["atlas-setup", "atlas-compact", "atlas-pr
 
 `atlas status` is the read-only dashboard for the same workspace. It recomputes doctor health without applying fixes, inventories configured artifacts, reports memory freshness, compresses context-size risk to over-threshold files, and shows the newest review verdict. It always exits `0`; use `doctor` when you need a gate. `status --json` emits stable top-level keys: `initialized`, `identity`, `health`, `artifacts`, `memoryFreshness`, `contextBudgets`, and `lastReviewVerdict`. When `initialized` is `false`, the payload also includes `message` and `initCommand`. `health.classification` is one of `clean`, `fixable`, `manual`, or `not-initialized`.
 
-Two weeks in, this repository's own workspace reports:
+Here is an example from the Atlas repository running 0.7.0.
 
 ```text
 Atlas status
@@ -145,7 +145,7 @@ Atlas status
 Identity:
   Template: library
   Workspace root: .ai
-  Atlas version: 0.6.0 (CLI 0.6.0, current)
+  Atlas version: 0.7.0 (CLI 0.7.0, current)
   Setup state: configured
 
 Health:
@@ -153,21 +153,23 @@ Health:
   Findings: 0 manual, 0 fixable, 0 advisory
 
 Artifacts:
-  Plans: 4 files (2026-06-11 to 2026-07-07)
+  Plans: 4 files (2026-06-11 to 2026-07-21)
   Research: 1 file (2026-06-11)
-  Decisions/ADRs: 4 files (2026-06-11 to 2026-07-06)
+  Decisions/ADRs: 5 files (2026-06-11 to 2026-12-01)
   Results: 1 file (2026-07-03)
-  Memory: 4 files (2026-06-11 to 2026-06-12)
-  Language: 1 file (2026-06-11)
+  Memory: 4 files (2026-06-11 to 2026-12-29)
+  Language: 1 file (2026-12-29)
 
 Memory Freshness:
   Files: 4 files
-  Date range: 2026-06-11 to 2026-06-12
-  Last memory commit: 2026-06-12
+  Date range: 2026-06-11 to 2026-12-29
+  Last memory commit: 2026-12-29
   Entry metadata: counts-only
 
 Context Budgets:
   No files over threshold.
+  Root instructions: 1,884 chars
+  On-demand memory and vocabulary: 7,456 chars
 
 Last Review Verdict:
   conditional pass - .ai/results/2026-07-02-gate-atlas-core-0-4-0.md (2026-07-03)
@@ -264,7 +266,7 @@ The CLI sends no telemetry. Workspace checks run locally. Only an explicit updat
 
 ## Requirements
 
-Node.js ≥ 20 and a git repository. macOS and Linux supported; Windows untested.
+Node.js ≥ 20 and a Git repository. Interactive `atlas init` can initialize Git with your approval. For noninteractive setup, run `git init` first. Atlas supports macOS and Linux. Windows is untested.
 
 ## Built with Atlas
 

@@ -2,14 +2,14 @@
 name: atlas-compact
 description: Use when AI context needs cleanup — atlas doctor context-size advisories, an oversized AGENTS.md or CLAUDE.md, bloated memory or vocabulary files, or durable docs that need compaction, relocation, or dedup
 metadata:
-  atlas-cli-version: "0.7.0-dev.0"
+  atlas-cli-version: "0.7.0"
 ---
 
 # Compact AI Context
 
 ## CLI version
 
-Match `@blazity-atlas/core@0.7.0-dev.0` exactly, including prerelease suffixes. Check local `atlas --version` (Atlas Core: `node bin/atlas.js --version`). Reuse that executable.
+Match `@blazity-atlas/core@0.7.0` exactly, including prerelease suffixes. Check local `atlas --version` (Atlas Core: `node bin/atlas.js --version`). Reuse that executable.
 
 Mismatch? Stop before writes. Show both versions. Offer to upgrade the CLI or downgrade this skill to match. Reverse for a newer CLI. Offer the pinned CLI if missing. Explain unavailable options. Wait for approval.
 

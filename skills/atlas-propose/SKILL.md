@@ -3,14 +3,14 @@ name: atlas-propose
 description: Draft a proposal when a change needs a decision about scope, architecture, compatibility, data or side effects. Use only on request.
 disable-model-invocation: true
 metadata:
-  atlas-cli-version: "0.7.0-dev.0"
+  atlas-cli-version: "0.7.0"
 ---
 
 # Propose a change
 
 ## CLI version
 
-Match `@blazity-atlas/core@0.7.0-dev.0` exactly, including prerelease suffixes. Check local `atlas --version` (Atlas Core: `node bin/atlas.js --version`). Reuse that executable.
+Match `@blazity-atlas/core@0.7.0` exactly, including prerelease suffixes. Check local `atlas --version` (Atlas Core: `node bin/atlas.js --version`). Reuse that executable.
 
 Mismatch? Stop before writes. Show both versions. Offer to upgrade the CLI or downgrade this skill to match. Reverse for a newer CLI. Offer the pinned CLI if missing. Explain unavailable options. Wait for approval.
 

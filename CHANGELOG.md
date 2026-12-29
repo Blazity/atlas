@@ -7,8 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-29
+
 ### Added
 
+- Interactive `atlas init` offers to initialize Git in a new project. It waits for confirmation before running `git init`.
 - Setup, review, compact and propose now declare an exact CLI version. On mismatch, the agent offers to align the CLI or the skill and waits for approval. Doctor reports mismatched pins even in adopted customizations.
 - The optional `atlas-propose` skill drafts a change in chat when a project decision affects the outcome. Add it to `managedSkills` to install it. The default skill selections stay the same.
 - Doctor checks optional memory metadata and reports local context advisories. These checks do not change exit codes or rewrite project files.
@@ -29,7 +32,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Doctor recognizes commented version pins, reports unreadable managed files, and preserves references belonging to customized skills with unknown or mismatched versions.
 - The memory index can carry the project context alone. Status separates optional memory and vocabulary from the root instruction budget.
 - The fallback compaction handoff requires approval, and formal reviews respect disabled result paths.
-
 - Setup prompts and agent launches follow the configured skills directory. Workspaces that disable setup no longer offer a missing skill.
 
 ## [0.6.0] - 2026-12-07

@@ -9,13 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The optional `atlas-propose` skill drafts a change in chat when a project decision affects the outcome. Add it to `managedSkills` to install it. All template defaults stay the same.
+- The optional `atlas-propose` skill drafts a change in chat when a project decision affects the outcome. Add it to `managedSkills` to install it. The default skill selections stay the same.
 - Doctor checks optional memory metadata and reports local context advisories. These checks do not change exit codes or rewrite project files.
-- The package includes editor schemas for workspace configuration and managed file baselines. Doctor previews eligible pre-0.4 path alias migrations and flags conflicting mappings for manual review.
+- The package includes editor schemas for workspace configuration and managed file baselines.
 - Doctor reports broken local Markdown links in the agent and memory indexes and the guides they link to. These advisories never change the exit code or trigger a repair.
 
 ### Changed
 
+- New workspaces skip template aliases for existing paths. The setup skill offers to consolidate overlapping workflows with approval. Upgrades keep configured aliases.
 - The managed instruction block and setup verification guide ask agents to check the original request and accepted amendments against observed behavior, try a counterexample and identify gaps in coverage.
 - The managed setup skill now starts with existing tests and can teach a new agent to repeat one local workflow. A new verification reference ships with setup. Project-specific skills remain outside Atlas repair and reset operations.
 - The instruction block points to the memory index so agents can load relevant decisions on demand. Review the block and setup skill updates with `atlas doctor` when upgrading.

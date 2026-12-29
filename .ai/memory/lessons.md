@@ -6,7 +6,7 @@ A spec that defines a displayed verification line ("doctor · 0 issues · worksp
 
 ## Preserve intentional path mappings
 
-Installed workspaces can use different aliases from a current template. A difference alone does not establish that the project wants to move its files. The [migration rules](../../src/migrations.js) recognize two pre-0.4 defaults and leave ambiguous mappings for manual review.
+Installed workspaces can use different aliases from a current template. A difference alone does not establish that the project wants to move its files. The [setup skill](../../skills/atlas-setup/SKILL.md) helps a team choose which workflow to keep and preserve the original decision history.
 
 ## Flagged safety issues need an owner and a deadline
 

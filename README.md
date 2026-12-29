@@ -31,7 +31,7 @@ Atlas (by [Blazity](https://blazity.com)) gives the repository one place for all
 - 🗂️ **One structure for everything** — plans, research, decisions, ADRs, memory, vocabulary, and review verdicts in predictable, config-defined locations
 - 🤝 **Every agent, one context** — Claude Code, Cursor, Codex, Copilot, and Gemini CLI share the same repo-owned files
 - 🧩 **Plays well with skills** — third-party and custom skills route their documentation output through `.ai/config.json` instead of inventing new folders
-- 📦 **Builds on what you have** — config-driven path aliases adopt your existing docs folders instead of replacing them
+- 📦 **Existing workflows** keep their plans, specs and architecture decisions in place on first setup
 - 🩺 **Machine-checked** — `atlas doctor` verifies the structure in CI with frozen exit codes; `--fix` repairs drift deterministically
 - 📊 **One-screen status** — `atlas status` shows workspace health, artifact freshness, and context budgets; `--json` for scripting
 - 🔒 **Local workspace checks** use plain files and send no telemetry. Update checks are opt-in.
@@ -85,7 +85,11 @@ This repository runs on Atlas. Its own workspace is the demo:
 - [`.ai/decisions/adrs/`](.ai/decisions/adrs) — ADRs that record rejected options, not just winners.
 - [`.ai/results/`](.ai/results) — review verdicts from the `atlas-review` process gate.
 
-If your repo already keeps docs in conventional places (`docs/adrs`, `docs/specs`, …), Atlas maps them into the workspace through config-driven `pathAliases` instead of inventing a parallel documentation system — `doctor --fix` performs the moves, and the config keeps routing future writes.
+### Existing workflows
+
+A new Atlas workspace skips template aliases for paths that already exist. For example, an existing `docs/adrs` directory stays in place. The [setup skill](skills/atlas-setup/SKILL.md) can link to that index or offer to replace overlapping parts of another workflow, such as Superpowers, with Atlas. The team decides what to switch and which records to keep.
+
+An existing workspace keeps its configured `pathAliases`. Both `atlas init` and `atlas doctor --fix` can move files from those paths. Review `atlas init --dry-run` before applying changes.
 
 ## Checking project decisions
 
@@ -186,13 +190,9 @@ The workspace records how it was written, and `doctor` uses both records:
 
 Workspaces scaffolded before the lockfile existed classify old skill content as customized once — run `doctor --fix --reset-skills` after upgrading if you never customized the managed skills.
 
-### Editor schemas and legacy paths
+### Editor schemas
 
 The package includes [the configuration schema](schema/config.schema.json) and [the managed file schema](schema/atlas-lock.schema.json). Point your editor at the files in the installed package to match its version. The CLI also checks normalized paths and aliases pointing to disabled directories.
-
-For workspaces created before 0.4.0 or without a version stamp, doctor recognizes two old default aliases. It proposes replacing `docs/superpowers/plans` with `docs/plans` and `docs/superpowers/specs` with `docs/specs`. A custom mapping or an existing, previously unmapped destination stays in place. Review the advisory before choosing a mapping by hand.
-
-Run `atlas doctor` to see the aliases and `atlas init --dry-run` to preview file changes. Both `atlas doctor --fix` and `atlas init` apply eligible changes and refresh the version stamp. Workspaces stamped 0.4.0 or later retain their configured aliases.
 
 ## Reviews that leave a verdict
 

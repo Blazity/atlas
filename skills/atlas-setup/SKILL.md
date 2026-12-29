@@ -11,6 +11,7 @@ The CLI manages workspace structure. The agent learns how the project works. For
 
 Use the repository's pinned CLI. In Atlas Core itself run `node bin/atlas.js`. In a consumer project start with `npx --no-install @blazity-atlas/core doctor`. Fall back to the published package (`npx --yes @blazity-atlas/core@latest doctor`) only if Atlas is absent locally and the project permits it. Use the same CLI for the remaining commands.
 
+- Before running `init` or `doctor --fix`, check for existing workflows such as Superpowers, project skills or an architecture decision record (ADR) index. Preview writes with `init --dry-run` using the intended template and root. If the preview would move project documents, confirm those moves first.
 - Start in the Git repository root. For a new workspace run `init` (published fallback `npx --yes @blazity-atlas/core@latest init`). Choose `--template minimal` when the project already handles planning and review.
 - Only fixable or manual findings block setup. Advisory findings do not count as unclean. For fixable drift, inspect the proposed repairs before using `doctor --fix` (published fallback `npx --yes @blazity-atlas/core@latest doctor --fix`). Respect a dirty worktree refusal. Do not use `--force` automatically. Report manual conflicts before editing.
 - Rerun `doctor` after repairs. If a repair changed this skill, re-read this skill file before continuing.
@@ -27,7 +28,13 @@ For an established project, consult bounded history only when it explains a cons
 
 Do not ask the user to pick a template name from a list. The templates are standard, app, library, monorepo, agency and minimal. Preserve the existing choice unless the project needs different artifact routing. Minimal disables planning and review paths. Skip moves in that case.
 
-If existing docs need remapping, show concrete file moves and the corresponding template. Confirm before changing the template, pathAliases or files. Recheck with `doctor`.
+### Optional workflow consolidation
+
+If two workflows cover the same task, offer to replace the overlapping part with Atlas. Show which instructions would change and where future decisions or plans would live. Keep the existing workflow unless the user approves the switch.
+
+For example, a project may use Superpowers for planning and keep numbered ADRs. If the team wants Atlas to handle planning, point new plans to the configured path. Link the existing ADR index and preserve decision history, identifiers and references. Keep unrelated skills. Avoid maintaining two copies of the same decision.
+
+Show concrete file moves before making them. Confirm changes to the template, `pathAliases` or files. Reuse an existing approval for the same scope. Check affected links and run `doctor` afterward.
 
 ## Phase 4. Context Gap Interview
 

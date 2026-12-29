@@ -460,61 +460,7 @@ test("a failed agent spawn is reported gracefully and init still exits 0", async
   });
 });
 
-test("interactive init previews the alias change and preserves config on cancellation", async () => {
-  await withTempRepo(async (cwd) => {
-    await applyFixes((await buildPlan(cwd)).fixable);
-    await finalizeWorkspaceMetadata(cwd);
-    const file = path.join(cwd, ".ai/config.json");
-    const config = JSON.parse(await readFile(file, "utf8"));
-    config.atlasVersion = "0.3.0";
-    config.pathAliases = { "docs/superpowers/plans": "plans" };
-    const original = JSON.stringify(config, null, 2) + "\n";
-    await writeFile(file, original);
-    await commitAll(cwd);
-    const notes = [];
-    const io = makeIo({
-      note: (body) => notes.push(body),
-      confirm: async () => {
-        assert.match(notes.join("\n"), /docs\/superpowers\/plans to docs\/plans/);
-        return CANCEL;
-      }
-    });
-    assert.equal(await runInteractiveInit({ cwd, color: false, io }), 130);
-    assert.equal(await readFile(file, "utf8"), original);
-
-    const accept = makeIo({ confirm: async () => true });
-    assert.equal(await runInteractiveInit({ cwd, color: false, io: accept }), 0);
-    const updated = JSON.parse(await readFile(file, "utf8"));
-    assert.deepEqual(updated.pathAliases, { "docs/plans": "plans" });
-  });
-});
-
-test("a config edit during migration confirmation cancels the stale plan", async () => {
-  await withTempRepo(async (cwd) => {
-    await applyFixes((await buildPlan(cwd)).fixable);
-    await finalizeWorkspaceMetadata(cwd);
-    const file = path.join(cwd, ".ai/config.json");
-    const config = JSON.parse(await readFile(file, "utf8"));
-    config.atlasVersion = "0.3.0";
-    config.pathAliases = { "docs/superpowers/plans": "plans" };
-    await writeFile(file, JSON.stringify(config));
-    await commitAll(cwd);
-    const edited = JSON.stringify({ ...config, managedSkills: [] });
-    const messages = [];
-    const io = makeIo({
-      confirm: async () => {
-        await writeFile(file, edited);
-        return true;
-      },
-      cancel: (message) => messages.push(message)
-    });
-    assert.equal(await runInteractiveInit({ cwd, color: false, io }), 2);
-    assert.match(messages.join("\n"), /changed.*preview/i);
-    assert.equal(await readFile(file, "utf8"), edited);
-  });
-});
-
-test("interactive setup shows and launches the configured skill after a legacy alias migration", async () => {
+test("interactive setup uses the configured skill directory and keeps existing aliases", async () => {
   await withTempRepo(async (cwd) => {
     const config = createConfigForTemplate("standard");
     config.atlasVersion = "0.3.0";
@@ -538,7 +484,7 @@ test("interactive setup shows and launches the configured skill after a legacy a
     });
     assert.equal(await runInteractiveInit({ cwd, color: false, io }), 0);
     const updated = JSON.parse(await readFile(path.join(cwd, ".ai/config.json"), "utf8"));
-    assert.deepEqual(updated.pathAliases, { "docs/plans": "plans" });
+    assert.deepEqual(updated.pathAliases, config.pathAliases);
     assert.equal(updated.paths.skills, "tools");
     assert.equal(launches.length, 1);
     assert.match(launches[0], /Read \.ai\/tools\/atlas-setup\/SKILL\.md/);
@@ -551,5 +497,21 @@ test("interactive setup shows and launches the configured skill after a legacy a
       assert.match(text, /Read \.ai\/tools\/atlas-setup\/SKILL\.md/);
       assert.doesNotMatch(text, /\.ai\/skills\//);
     }
+  });
+});
+
+test("interactive setup never claims an ADR directory created during the preview", async () => {
+  await withTempRepo(async (cwd) => {
+    const io = makeIo({
+      text: async () => ".ai",
+      confirm: async () => {
+        await mkdir(path.join(cwd, "docs/adrs"), { recursive: true });
+        await writeFile(path.join(cwd, "docs/adrs/0001.md"), "Keep this decision.");
+        return true;
+      }
+    });
+    assert.equal(await runInteractiveInit({ cwd, color: false, io }), 2);
+    await assert.rejects(stat(path.join(cwd, ".ai/config.json")), { code: "ENOENT" });
+    assert.equal(await readFile(path.join(cwd, "docs/adrs/0001.md"), "utf8"), "Keep this decision.");
   });
 });

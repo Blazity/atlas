@@ -16,9 +16,6 @@ export async function describeFinding(finding) {
   if (action.type === "move") {
     return { verb: "Moved", target: `${action.from} → ${action.to}` };
   }
-  if (finding.code === "config-migration-available") {
-    return { verb: "Updated", target: `${action.relativePath} (${finding.message})` };
-  }
   // write
   const existed = await pathExists(action.absolutePath);
   if (finding.code === "missing-managed-block" || finding.code === "stale-managed-block") {

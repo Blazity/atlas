@@ -116,7 +116,7 @@ test("renderNextStepText highlights the pasteable prompt in orange and dims the 
   for (const promptLine of promptLines) {
     assert.ok(lines.includes(`${ORANGE}${promptLine}${RESET}`), `prompt line not highlighted: ${promptLine}`);
   }
-  assert.ok(lines.includes(`${DIM}Next step — paste this to your coding agent:${RESET}`));
+  assert.ok(lines.includes(`${DIM}Next step: paste this to your coding agent:${RESET}`));
   assert.ok(lines.includes(`${DIM}Repair drift later: atlas doctor --fix${RESET}`));
   assert.ok(lines.includes(""), "blank separator lines stay unstyled");
 });
@@ -532,5 +532,25 @@ test("interactive repair leaves a configured plan where the project stores it", 
     assert.doesNotMatch(notes.join("\n"), /Moved|handbook\/plans\/feature/);
     assert.equal(await readFile(file, "utf8"), "Keep the plan.");
     await assert.rejects(stat(path.join(cwd, ".ai/plans/feature.md")), { code: "ENOENT" });
+  });
+});
+
+test("repair of a configured workspace does not invite onboarding or launch a setup agent", async () => {
+  await withTempRepo(async (cwd) => {
+    const config = createConfigForTemplate("minimal");
+    config.setupState = "configured";
+    await mkdir(path.join(cwd, ".ai"));
+    await writeFile(path.join(cwd, ".ai/config.json"), JSON.stringify(config));
+    await commitAll(cwd);
+    const messages = [];
+    const io = makeIo({
+      confirm: async () => true,
+      detectAgents: () => assert.fail("configured workspace"),
+      outro: (message) => messages.push(message)
+    });
+    for (let i = 0; i < 2; i++) {
+      assert.equal(await runInteractiveInit({ cwd, color: false, io }), 0);
+    }
+    assert.doesNotMatch(messages.join("\n"), /paste this|atlas-setup|git add/);
   });
 });

@@ -1,18 +1,15 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
 import { runCli } from "../src/cli.js";
 import { createDefaultConfig, managedSkillNames } from "../src/config.js";
 import { packageVersion } from "../src/version.js";
-import { commitAll, createGitRepo } from "./helpers/git.js";
+import { commitAll, temporaryRepo } from "./helpers/git.js";
 
 async function workspace(t) {
-  const cwd = await mkdtemp(path.join(tmpdir(), "atlas-pins-"));
-  t.after(() => rm(cwd, { recursive: true, force: true }));
-  await createGitRepo(cwd);
+  const cwd = await temporaryRepo(t);
   const config = { ...createDefaultConfig(), managedSkills: managedSkillNames };
   config.paths.skills = "tools";
   await mkdir(path.join(cwd, ".ai"));
@@ -75,4 +72,18 @@ test("the checker ignores pins in examples and project-owned skills", async (t) 
   assert.equal(report.exitCode, 0);
   assert.doesNotMatch(report.stdout, /skill-version-mismatch/);
   assert.match(report.stdout, /customized-skill/);
+});
+
+test("adopted pins with YAML comments and CRLF remain visible", async (t) => {
+  const cwd = await workspace(t);
+  const file = path.join(cwd, ".ai/tools/atlas-propose/SKILL.md");
+  for (const value of ['"0.6.0"', "'0.6.0'", "0.6.0"]) {
+    await writeFile(file, ["---", "metadata: # release", "  # pinned", "  atlas-cli-version: " + value + " # preserve", "---", "Local"].join("\r\n"));
+    await commitAll(cwd);
+    await runCli(["doctor", "--adopt-skills"], { cwd });
+    const result = await runCli(["doctor", "--json"], { cwd });
+    const mismatches = JSON.parse(result.stdout).findings.filter((f) => f.code === "skill-version-mismatch");
+    assert.equal(mismatches.length, 1);
+    assert.ok(mismatches[0].message.includes("0.6.0"));
+  }
 });

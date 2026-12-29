@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- First setup preserves existing project skill links. Configured workspaces skip onboarding. Setup reports changes without suggesting a blanket staging command.
+- Doctor recognizes commented version pins, reports unreadable managed files, and preserves references belonging to customized skills with unknown or mismatched versions.
+- The memory index can carry the project context alone. Status separates optional memory and vocabulary from the root instruction budget.
+- The fallback compaction handoff requires approval, and formal reviews respect disabled result paths.
+
 - Setup prompts and agent launches follow the configured skills directory. Workspaces that disable setup no longer offer a missing skill.
 
 ## [0.6.0] - 2026-12-07

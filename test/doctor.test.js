@@ -56,15 +56,9 @@ test("init creates a clean harness and is idempotent", async () => {
     assert.match(first.stdout, /Claude Code: run \/atlas-setup \(or \/atlas:atlas-setup with the Atlas plugin\)/);
     assert.match(configAfterFirstRun, /"schemaVersion": 1/);
     assert.match(skillAfterFirstRun, /name: atlas-setup/);
-    assert.match(skillAfterFirstRun, /Deterministic Bootstrap/);
     assert.ok(skillAfterFirstRun.includes(`@blazity-atlas/core@${packageVersion}`));
     assert.doesNotMatch(skillAfterFirstRun, /@latest/);
-    assert.match(skillAfterFirstRun, /dirty worktree/);
-    assert.match(skillAfterFirstRun, /manual conflicts/);
-    assert.match(skillAfterFirstRun, /Refresh/);
-    assert.match(skillAfterFirstRun, /customization\.md/);
-    assert.match(customizationAfterFirstRun, /Atlas Customization/);
-    assert.match(customizationAfterFirstRun, /artifact layout preferences/);
+    assert.equal(customizationAfterFirstRun, await readFile(new URL("../skills/atlas-setup/customization.md", import.meta.url), "utf8"));
     assert.equal(await readFile(path.join(directory, ".ai/config.json"), "utf8"), configAfterFirstRun);
     assert.equal(await readFile(path.join(directory, "AGENTS.md"), "utf8"), agentsAfterFirstRun);
     assert.equal(await readFile(path.join(directory, ".ai/skills/atlas-setup/SKILL.md"), "utf8"), skillAfterFirstRun);
@@ -144,8 +138,7 @@ test("doctor --fix --reset-skills restores the managed customization instruction
     assert.match(before.stdout, /\[customized-skill\] \.ai\/skills\/atlas-setup\/customization\.md/);
     assert.equal(fix.exitCode, 0);
     assert.match(fix.stdout, /^Applied fixes:$/m);
-    assert.match(customization, /Atlas Customization/);
-    assert.doesNotMatch(customization, /local edit/);
+    assert.equal(customization, await readFile(new URL("../skills/atlas-setup/customization.md", import.meta.url), "utf8"));
   });
 });
 
@@ -859,7 +852,7 @@ test("an explicit custom root scaffolds the workspace, writes the pointer, and d
     assert.equal(config.artifactRoot, ".workspace");
 
     const agents = await readFile(path.join(directory, "AGENTS.md"), "utf8");
-    assert.match(agents, /`\.workspace\/config\.json` is the source of truth/);
+    assert.ok(agents.includes("](.workspace/config.json)"));
     assert.doesNotMatch(agents, /\.ai\/config\.json/);
     assert.equal(await readlink(path.join(directory, ".claude/skills")), "../.workspace/skills");
 

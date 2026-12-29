@@ -20,6 +20,6 @@ anything that lets `init` or `doctor --fix` write outside the repository root
 
 ## Local context checks
 
-`atlas doctor` and `atlas status` inspect local AI instructions, project memory, enabled artifact directories and skill files. The check reads text and file metadata offline. It never runs project scripts. The JSON reports include the source file, line, pattern and suggested action when available.
+The local context scan in `atlas doctor` and `atlas status` reads the root agent instructions, vocabulary, Markdown memory, decisions, ADRs and enabled results, plus the configured skills and Claude and Cursor rules. Plans and research directories are outside the scan unless they overlap a scanned path. It reads text and metadata without running project scripts.
 
-These findings are advisory. They do not change the exit code. The scanner has no repair actions. Review the source before deciding whether to edit it. A match can be a harmless example, and a clean result cannot guarantee that instructions are trustworthy. If a file cannot be read, doctor keeps the findings from other files, reports `security-scan-failed` once and continues its structural checks.
+Scan findings are advisory and have no repair actions. If a target is unreadable, the scan keeps other findings and reports `security-scan-failed` once. The separate structural check treats an unreadable managed skill as a manual conflict to prevent accidental overwrite. Resolve access before repairing it. A match can be a harmless example, and a clean result cannot guarantee that instructions are trustworthy.

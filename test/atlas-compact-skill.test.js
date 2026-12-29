@@ -34,8 +34,9 @@ test("compact skill proposes before editing and re-verifies with doctor", async 
 
 test("compact skill never edits managed skills and depersonalizes relocated content", async () => {
   const skill = await readFile(skillUrl, "utf8");
-  assert.match(skill, /never hand-edit them/);
-  assert.match(skill, /byte-equality drift check/);
+  assert.match(skill, /never hand-edit them/i);
+  assert.match(skill, /preserves local edits/);
+  assert.doesNotMatch(skill, /reverts any edit/);
   assert.match(skill, /package-maintenance work/);
   assert.match(skill, /needs, decisions, and reasons — never individuals or internal process/);
   assert.match(skill, /Preserve the AGENTS\.md managed block/);
@@ -44,7 +45,7 @@ test("compact skill never edits managed skills and depersonalizes relocated cont
 
 test("compact skill routes out-of-scope work to its siblings", async () => {
   const skill = await readFile(skillUrl, "utf8");
-  assert.match(skill, /`atlas-setup` skill/);
+  assert.match(skill, /`atlas-setup` if installed/);
   assert.match(skill, /`atlas-review` skill/);
   assert.match(skill, /the CLI's job|the Atlas CLI/);
 });

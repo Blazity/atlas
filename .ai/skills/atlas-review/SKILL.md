@@ -9,11 +9,11 @@ metadata:
 
 ## CLI version
 
-Use only `@blazity-atlas/core@0.7.0-dev.0`. Run the project's local `atlas --version` (in Atlas Core, `node bin/atlas.js --version`). Require an exact match, including any prerelease suffix. Reuse the same executable throughout.
+Match `@blazity-atlas/core@0.7.0-dev.0` exactly, including prerelease suffixes. Check local `atlas --version` (Atlas Core: `node bin/atlas.js --version`). Reuse that executable.
 
-On mismatch, stop before writes. Show both versions. Offer to upgrade the CLI to this pin or downgrade this skill to the installed CLI’s release. Reverse the choices for a newer CLI. If the CLI is missing, offer to install the exact package above. Wait for approval.
+Mismatch? Stop before writes. Show both versions. Offer to upgrade the CLI or downgrade this skill to match. Reverse for a newer CLI. Offer the pinned CLI if missing. Explain unavailable options. Wait for approval.
 
-Preserve local edits. Use the complete skill from the matching package or plugin, including its references. Explain any unavailable option. Never relabel a skill, force a repair or use the CLI to move documents. Reload the skill and verify the match before resuming.
+Keep local edits and all companion files together. Never relabel a pin, force repair or allow CLI document moves, even after downgrade. Reload the selected skill and recheck the version.
 
 ## Overview
 
@@ -61,7 +61,7 @@ Every review, in every mode, forces explicit answers to nine questions. A vague 
 
 ## Context Dependency Rule
 
-If product, architecture, runtime, workflow, vocabulary, or external-system context is missing from code, docs, AGENTS.md, memory, vocabulary, decisions, and review artifacts, do not invent it. Ask one focused question when the answer is required for the current review; otherwise record the gap under open questions and route the user back through `atlas-setup` to capture durable project context before issuing a stronger verdict.
+If product, architecture, runtime, workflow, vocabulary, or external-system context is missing from code, docs, AGENTS.md, memory, vocabulary, decisions, and review artifacts, do not invent it. Ask one focused question when the answer is required for the current review; otherwise record the gap under open questions and use `atlas-setup` if installed or report the missing context to capture durable project context before issuing a stronger verdict.
 
 ## Practical Checks
 
@@ -198,8 +198,9 @@ Every Gate, Review, and Postmortem run must write its output as a review artifac
 Resolve the destination through the workspace config — never hardcode `.ai/`, it is only the default root:
 
 1. Read `.ai/config.json`. If it does not exist, read the `.atlas` pointer file at the repository root (one line containing the repo-relative workspace root) and read `<root>/config.json`.
-2. Resolve the results directory by joining the config's `artifactRoot` with its `paths.results` value.
-3. Write the artifact as `<results>/<YYYY-MM-DD>-<mode>-<tool-slug>.md`.
+2. If `paths.results` is `null`, leave it disabled. Offer informal feedback in chat or ask whether to enable a results path for a recorded verdict. Keep the formal review incomplete until the project enables a path and the artifact is saved.
+3. Resolve the enabled results directory through `artifactRoot` and `paths.results`.
+4. Write the artifact as `<results>/<YYYY-MM-DD>-<mode>-<tool-slug>.md`.
 
 If no config can be discovered, stop and ask the user to set up Atlas first (the `atlas-setup` skill and CLI own that). Do not create directories or config yourself.
 

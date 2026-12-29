@@ -1,24 +1,16 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
 import { runCli } from "../src/cli.js";
 import { createConfigForTemplate } from "../src/config.js";
 import { packageVersion } from "../src/version.js";
-import { commitAll, createGitRepo } from "./helpers/git.js";
-
-async function project(t) {
-  const cwd = await mkdtemp(path.join(tmpdir(), "atlas-adoption-"));
-  t.after(() => rm(cwd, { recursive: true, force: true }));
-  await createGitRepo(cwd);
-  return cwd;
-}
+import { commitAll, temporaryRepo } from "./helpers/git.js";
 
 for (const version of ["0.3.0", undefined]) {
   test(`an upgrade from ${version ?? "an unstamped config"} keeps the project's aliases`, async (t) => {
-    const cwd = await project(t);
+    const cwd = await temporaryRepo(t);
     const config = createConfigForTemplate("standard", ".team");
     config.atlasVersion = version;
     config.pathAliases = {
@@ -45,7 +37,7 @@ for (const version of ["0.3.0", undefined]) {
 }
 
 test("initial setup and subsequent repair leave existing plans, specs and ADRs in place", async (t) => {
-  const cwd = await project(t);
+  const cwd = await temporaryRepo(t);
   const documents = ["docs/superpowers/plans", "docs/superpowers/specs", "docs/adrs", "docs/plans", "docs/specs", "docs/api"];
   for (const dir of documents) {
     await mkdir(path.join(cwd, dir), { recursive: true });
@@ -69,7 +61,7 @@ test("initial setup and subsequent repair leave existing plans, specs and ADRs i
 });
 
 test("first repair leaves an existing ADR directory outside the managed aliases", async (t) => {
-  const cwd = await project(t);
+  const cwd = await temporaryRepo(t);
   await mkdir(path.join(cwd, "docs/adrs"), { recursive: true });
   await writeFile(path.join(cwd, "docs/adrs/0001.md"), "Keep this decision.");
   await commitAll(cwd);
@@ -81,7 +73,7 @@ test("first repair leaves an existing ADR directory outside the managed aliases"
 });
 
 test("a workspace under docs never aliases its own planning paths", async (t) => {
-  const cwd = await project(t);
+  const cwd = await temporaryRepo(t);
   assert.equal((await runCli(["init", "--ci", "--root", "docs"], { cwd })).exitCode, 0);
   const config = JSON.parse(await readFile(path.join(cwd, "docs/config.json"), "utf8"));
   assert.deepEqual(config.pathAliases, {});
@@ -90,7 +82,7 @@ test("a workspace under docs never aliases its own planning paths", async (t) =>
 
 for (const args of [["init", "--ci"], ["doctor", "--fix"], ["doctor", "--fix", "--force", "--reset-skills"]]) {
   test(`${args.join(" ")} preserves documents under configured aliases during a real repair`, async (t) => {
-    const cwd = await project(t);
+    const cwd = await temporaryRepo(t);
     const config = createConfigForTemplate("standard", ".team");
     config.pathAliases = {
       "docs/superpowers/plans": "plans",

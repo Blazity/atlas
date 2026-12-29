@@ -109,6 +109,10 @@ export function formatStatusReport(report, { color = false } = {}) {
     "",
     sectionHeading("Context Budgets", { color }),
     ...formatContextBudgetLines(report.contextBudgets),
+    ...(report.contextBudgets.onDemand ? [
+      `  Root instructions: ${formatNumber(report.contextBudgets.aggregate.characterCount)} chars`,
+      `  On-demand memory and vocabulary: ${formatNumber(report.contextBudgets.onDemand.characterCount)} chars`
+    ] : []),
     "",
     sectionHeading("Last Review Verdict", { color }),
     `  ${formatLastReviewVerdict(report.lastReviewVerdict)}`,
@@ -345,6 +349,7 @@ function contextBudgetsFromReport(report) {
     warningCount: report.warningCount,
     overflowCount: report.overflowCount,
     entries,
+    onDemand: report.onDemand,
     aggregate: contextBudgetEntry(report.aggregate)
   };
 }
@@ -424,6 +429,7 @@ function emptyContextBudgets() {
     warningCount: 0,
     overflowCount: 0,
     entries: [],
+    onDemand: null,
     aggregate: null
   };
 }

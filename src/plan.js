@@ -1,6 +1,6 @@
 import { collectDoctorFindings, findingSeverity, loadConfig } from "./doctor.js";
 import { pathExists } from "./repo.js";
-import { setupHandoffPrompt } from "./templates.js";
+import { setupHandoffPrompt, setupSkillPath } from "./templates.js";
 
 export async function describeFinding(finding) {
   const action = finding.action;
@@ -33,6 +33,11 @@ export async function buildPlan(cwd, { templateName, root } = {}) {
   const advisories = findings.filter((finding) => findingSeverity(finding) === "advisory");
   const actions = await Promise.all(fixable.map(describeFinding));
 
-  const setupPrompt = conflicts.length ? null : setupHandoffPrompt(loaded.root, loaded.config);
-  return { templateName: effectiveTemplate, root: loaded.root, setupPrompt, fixable, conflicts, advisories, actions };
+  const notices = advisories.filter((f) => ["existing-skill-link", "skill-version-unknown", "skill-version-mismatch"].includes(f.code));
+  const setupBlocked = notices.some((f) => f.file === setupSkillPath(loaded.config));
+  const setupPrompt = conflicts.length || setupBlocked || loaded.config.setupState === "configured"
+    ? null : setupHandoffPrompt(loaded.root, loaded.config);
+  const showClaude = !conflicts.length && (loaded.config.agentSurfaces ?? ["claude"]).includes("claude")
+    && !notices.some((f) => f.file === ".claude/skills");
+  return { templateName: effectiveTemplate, root: loaded.root, setupPrompt, showClaude, notices, fixable, conflicts, advisories, actions };
 }

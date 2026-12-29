@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { isPathEnabled, normalizePath, resolveArtifactPath } from "./config.js";
+import { enabledManagedSkills, isPathEnabled, normalizePath, resolveArtifactPath } from "./config.js";
 import { repoPath } from "./repo.js";
 import { managedSkillFilesFor } from "./templates.js";
 
@@ -52,6 +52,11 @@ export async function analyzeContextSizes(repoRoot, config, options = {}) {
   entries.sort((left, right) => left.relativePath.localeCompare(right.relativePath));
 
   const promptLoadedEntries = entries.filter((entry) => entry.promptLoaded);
+  const library = entries.filter((entry) => ["memory", "language"].includes(entry.category));
+  const onDemand = {
+    fileCount: library.length,
+    characterCount: library.reduce((sum, entry) => sum + entry.characterCount, 0)
+  };
   const aggregate = classifySize({
     relativePath: "prompt-loaded context",
     label: "prompt-loaded total",
@@ -68,7 +73,10 @@ export async function analyzeContextSizes(repoRoot, config, options = {}) {
 
   return {
     configPath: normalizePath(path.join(config.artifactRoot, "config.json")),
-    compactSkillPath: normalizePath(path.join(resolveArtifactPath(config, "skills"), "atlas-compact", "SKILL.md")),
+    compactSkillPath: enabledManagedSkills(config).includes("atlas-compact")
+      ? normalizePath(path.join(resolveArtifactPath(config, "skills"), "atlas-compact", "SKILL.md"))
+      : null,
+    onDemand,
     entries,
     aggregate,
     hasRisk,
@@ -99,7 +107,7 @@ export function contextSizeDetailLines(report) {
   if (okCount > 0) {
     lines.push(`${pluralize(okCount, "file", "files")} within budget`);
   }
-  lines.push("Remediation: keep root instructions lean; move durable detail into configured memory or decisions.");
+  lines.push(`On-demand memory and vocabulary: ${report.onDemand.characterCount} chars across ${pluralize(report.onDemand.fileCount, "file", "files")}.`);
   lines.push("Agent handoff: atlas doctor --handoff context-size");
   return lines;
 }
@@ -116,10 +124,9 @@ export function buildContextSizeHandoffPrompt(report) {
     "",
     "Goal: reduce oversized AI-facing context files while preserving useful repository guidance.",
     "",
-    `If the atlas-compact skill is available (${report.compactSkillPath}, surfaced to agents as /atlas-compact), invoke it with this report instead of following the inline guidance below.`,
-    "",
+    ...(report.compactSkillPath ? [`If the atlas-compact skill is available (${report.compactSkillPath}, surfaced to agents as /atlas-compact), invoke it with this report instead of following the inline guidance below.`, ""] : []),
     `Read ${report.configPath} first and resolve artifact paths through it.`,
-    "Do not rewrite files silently. Propose a compaction plan before editing.",
+    "Do not rewrite files silently. Propose exact edits and moves. Wait for explicit approval before changing any files.",
     "Preserve managed Atlas blocks, user rules, commands, and safety boundaries.",
     "Do not hand-edit managed Atlas skill files; if a managed skill is oversized, report it as package-maintenance work.",
     "",
@@ -129,7 +136,7 @@ export function buildContextSizeHandoffPrompt(report) {
     "Remediation guidance:",
     "- Keep root instructions focused on commands, invariants, and safety rules.",
     "- Move durable product, architecture, stack, and lesson detail into configured memory files.",
-    "- Move decisions and rationale into configured decisions or ADR paths.",
+    "- Use only enabled paths. If decisions or ADRs are disabled, keep their records in place.",
     `- ${thresholdBasis}`,
     "- Treat thresholds as Atlas heuristics that combine documented agent caps with conservative adherence guidance.",
     "",
@@ -145,14 +152,14 @@ export async function collectContextFileCandidates(repoRoot, config, io) {
       relativePath: resolveArtifactPath(config, "language"),
       category: "language",
       thresholdKey: "language",
-      promptLoaded: true
+      promptLoaded: false
     }
   ];
 
   candidates.push(...await markdownFiles(repoRoot, resolveArtifactPath(config, "memory"), {
     category: "memory",
     thresholdKey: "memory",
-    promptLoaded: true
+    promptLoaded: false
   }, io));
 
   for (const key of ["decisions", "adrs"].filter((candidate) => isPathEnabled(config, candidate))) {

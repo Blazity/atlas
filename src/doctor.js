@@ -5,9 +5,9 @@ import { applyAction } from "./actions.js";
 import {
   configPath,
   createConfigForTemplate,
+  enabledManagedSkills,
   isPathEnabled,
   normalizePath,
-  enabledManagedSkills,
   resolveArtifactPath,
   validateConfig
 } from "./config.js";
@@ -392,6 +392,21 @@ async function addManagedSkillFileFinding(repoRoot, config, findings, options) {
   const currentContent = await readFile(absolutePath, "utf8");
   if (currentContent === expectedContent) {
     return;
+  }
+
+  // Check the installed skill itself. An adopted edit can outlive both
+  // the package baseline and the workspace version stamp.
+  if (options.fileName === "SKILL.md") {
+    const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(currentContent)?.[1];
+    const metadata = /^metadata:[ \t]*\r?\n((?:[ \t]+[^\r\n]*(?:\r?\n|$))+)/mu.exec(header ?? "")?.[1];
+    const pin = /^ +atlas-cli-version:[ \t]*["']?([\w.-]+)["']?[ \t]*$/mu.exec(metadata ?? "")?.[1];
+    if (parseVersion(pin) && pin !== packageVersion) {
+      findings.push(advisoryFinding(
+        "skill-version-mismatch",
+        `${relativePath} requires Atlas ${pin}, running ${packageVersion}. Use CLI ${pin} or the skill bundled with CLI ${packageVersion}. Confirm the choice before changing either.`,
+        { file: relativePath }
+      ));
+    }
   }
 
   // Three-way compare (ADR-0004). A baseline whose sha256 equals its packaged

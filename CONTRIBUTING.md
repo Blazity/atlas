@@ -44,6 +44,12 @@ Conventional commits matching the existing `git log --oneline` style:
   consumer on the next release. Batch skill edits into one release and call
   them out in CHANGELOG.md.
 
+## Preparing a version change
+
+After updating the package version and its lockfile, run `npm run sync:skills`. This updates the version metadata and the first section of each managed skill along with the Claude plugin version. Maintain the shared instructions in `scripts/skill-versions.js`. The prepack check rejects stale pins.
+
+Refresh this repository’s managed copies using the local CLI in a clean worktree. Check the version stamp, lockfile and preserved customizations. Run the full tests and local doctor before committing.
+
 ## Documentation rules
 
 Durable documentation records needs, decisions, and reasons — never

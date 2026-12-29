@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 
+import { initCommand } from "../src/version.js";
 import { runCli } from "../src/cli.js";
 import { runStatus } from "../src/status.js";
 import { commitAll, createGitRepo } from "./helpers/git.js";
@@ -78,7 +79,8 @@ test("status in an uninitialized repo points at init and exits 0", async () => {
     assert.equal(result.exitCode, 0);
     assert.match(result.stdout, /^Atlas status$/m);
     assert.match(result.stdout, /Atlas is not set up in this repository\./);
-    assert.match(result.stdout, /@blazity-atlas\/core@latest init/);
+    assert.ok(result.stdout.includes(initCommand));
+    assert.doesNotMatch(result.stdout, /@latest/);
     assert.doesNotMatch(result.stdout, /missing-config/);
   });
 });
@@ -91,7 +93,7 @@ test("status --json reports the uninitialized discriminator shape", async () => 
     assert.equal(result.exitCode, 0);
     assert.equal(payload.initialized, false);
     assert.equal(payload.message, "Atlas is not set up in this repository.");
-    assert.equal(payload.initCommand, "npx --yes @blazity-atlas/core@latest init");
+    assert.equal(payload.initCommand, initCommand);
     assert.equal(payload.health.classification, "not-initialized");
     assert.equal(Object.hasOwn(payload.health, "suppressedCount"), false);
   });

@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "atlasVersion": "0.6.0",
+  "atlasVersion": "0.7.0-dev.0",
   "files": {
     ".ai/skills/atlas-compact/SKILL.md": {
-      "sha256": "f6095253477d986fd466a5353a7b80222435e8e808692087f0c9251c92ce4bb3",
-      "packaged": "f6095253477d986fd466a5353a7b80222435e8e808692087f0c9251c92ce4bb3"
+      "sha256": "4fb02ecfbc1c503a3d9b5668d5e575ae28fa89dfdaf387b9cd387dde7713113d",
+      "packaged": "4fb02ecfbc1c503a3d9b5668d5e575ae28fa89dfdaf387b9cd387dde7713113d"
     },
     ".ai/skills/atlas-review/SKILL.md": {
-      "sha256": "68bc9510c2bae2cea376b3a39996c5fb53a762264e284d8ebcd6d52284f094be",
-      "packaged": "68bc9510c2bae2cea376b3a39996c5fb53a762264e284d8ebcd6d52284f094be"
+      "sha256": "f6b51f088b1e50a4e674faac841797c291f27e3b5f5f57569bedf813a7f5c16b",
+      "packaged": "f6b51f088b1e50a4e674faac841797c291f27e3b5f5f57569bedf813a7f5c16b"
     },
     ".ai/skills/atlas-setup/SKILL.md": {
-      "sha256": "b0a9e97323b8acd51d64cb17297bf7571b47485c87ea625b625ea03017f752d7",
-      "packaged": "b0a9e97323b8acd51d64cb17297bf7571b47485c87ea625b625ea03017f752d7"
+      "sha256": "b6656a786b5a78eb81ea37d68d1001025e847eb891326539a68a018b785ce4b5",
+      "packaged": "b6656a786b5a78eb81ea37d68d1001025e847eb891326539a68a018b785ce4b5"
     },
     ".ai/skills/atlas-setup/customization.md": {
       "sha256": "9f69a833b0a4d6dfebd0cc034aa4e3fc88a8261a8bb3c6df2935831c8f3ad6f2",

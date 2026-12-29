@@ -2,6 +2,11 @@ import { readFileSync } from "node:fs";
 
 export const packageVersion = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
+// A development build can run from a checkout before its npm release exists.
+export const initCommand = packageVersion.includes("-")
+  ? "atlas init"
+  : `npx --yes @blazity-atlas/core@${packageVersion} init`;
+
 // Atlas releases plain X.Y.Z (optionally -prerelease); full semver ranges and
 // build metadata are deliberately out of scope.
 export function parseVersion(value) {

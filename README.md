@@ -47,8 +47,11 @@ A short demo of `atlas init`, the handoff prompt, and `atlas doctor`.
 ## Quickstart
 
 ```bash
-npx --yes @blazity-atlas/core@latest init
+npm install --save-dev --save-exact @blazity-atlas/core
+npx --no-install atlas init
 ```
+
+For a new project, the commands above install the current published package and pin it locally. If you already have an Atlas skill, install its exact version instead. Unreleased skills require the matching checkout or a local package built from it.
 
 Run `atlas init` to create the workspace and get a prompt for your coding agent. For an existing project that already has its own planning and review process, start with `atlas init --template minimal`.
 
@@ -166,7 +169,7 @@ Last Review Verdict:
 
 ```yaml
 - name: Atlas structural gate
-  run: npx --yes @blazity-atlas/core@0.6.0 doctor   # pin the version your workspace was scaffolded with
+  run: npx --no-install atlas doctor   # after installing the locked project dependencies
 ```
 
 The exit codes are a frozen contract:
@@ -180,6 +183,19 @@ The exit codes are a frozen contract:
 Advisories (setup pending, empty memory, oversized context) inform and never fail a build. `doctor --json` emits the findings as structured data for scripting. Pin the version rather than `@latest`: managed skill files are byte-compared, so upgrading the package and running `doctor --fix` belong in the same change.
 
 Context-size advisories watch the files agents actually load — `AGENTS.md`, `CLAUDE.md`, vocabulary, memory, decisions, managed skills — against heuristic character budgets informed by documented agent caps (for example, Codex reads at most 32 KiB of project docs by default). They are hints to compact, not model limits. When one fires, `atlas doctor --handoff context-size` prints a safe cleanup prompt for any agent, and the `atlas-compact` managed skill runs the full loop: measure with the CLI, propose a per-file plan, apply approved edits, re-run `doctor` for before/after proof.
+
+## Matching skills to the CLI
+
+Each managed skill declares its exact `metadata.atlas-cli-version` in `SKILL.md`. The agent checks the local executable with `atlas --version` before starting. The workspace stamp records the last CLI that wrote the workspace and cannot establish which executable is running.
+
+For example, if the installed CLI is older than the skill, the agent should offer two options and wait for approval.
+
+1. Upgrade the project CLI to the skill’s exact version, including any prerelease suffix.
+2. Keep the CLI and use the complete skill from that release, including its references. Preserve local changes. If that release did not ship the skill, explain that the downgrade is unavailable.
+
+Reverse the choices for a newer CLI. Reload the selected skill and check the version again. Keep older CLIs from moving documents by checking the preview before any repair.
+
+`doctor` reports a `skill-version-mismatch` advisory when an installed managed skill declares a different version, including adopted customizations. Existing drift and downgrade protections still apply. Skills owned by the project are outside this check.
 
 ## Updating
 

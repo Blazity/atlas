@@ -6,6 +6,8 @@ import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 
+import { packageVersion } from "../src/version.js";
+
 import { runCli } from "../src/cli.js";
 import { createDefaultConfig } from "../src/config.js";
 import { applyFixes, collectDoctorFindings, finalizeWorkspaceMetadata } from "../src/doctor.js";
@@ -55,9 +57,8 @@ test("init creates a clean harness and is idempotent", async () => {
     assert.match(configAfterFirstRun, /"schemaVersion": 1/);
     assert.match(skillAfterFirstRun, /name: atlas-setup/);
     assert.match(skillAfterFirstRun, /Deterministic Bootstrap/);
-    assert.match(skillAfterFirstRun, /npx --yes @blazity-atlas\/core@latest init/);
-    assert.match(skillAfterFirstRun, /npx --yes @blazity-atlas\/core@latest doctor/);
-    assert.match(skillAfterFirstRun, /npx --yes @blazity-atlas\/core@latest doctor --fix/);
+    assert.ok(skillAfterFirstRun.includes(`@blazity-atlas/core@${packageVersion}`));
+    assert.doesNotMatch(skillAfterFirstRun, /@latest/);
     assert.match(skillAfterFirstRun, /dirty worktree/);
     assert.match(skillAfterFirstRun, /manual conflicts/);
     assert.match(skillAfterFirstRun, /Refresh/);
@@ -126,7 +127,7 @@ test("doctor --fix --reset-skills restores the managed setup skill", async () =>
     assert.match(fix.stdout, /^Applied fixes:$/m);
     assert.doesNotMatch(fix.stdout, /^Fixable:$/m);
     assert.match(skill, /name: atlas-setup/);
-    assert.doesNotMatch(skill, /local edit/);
+    assert.equal(skill, await readFile(new URL("../skills/atlas-setup/SKILL.md", import.meta.url), "utf8"));
   });
 });
 
@@ -728,7 +729,7 @@ test("doctor --fix --reset-skills restores the managed compact skill", async () 
     assert.match(before.stdout, /\[customized-skill\] \.ai\/skills\/atlas-compact\/SKILL\.md/);
     assert.equal(fix.exitCode, 0);
     assert.match(skill, /name: atlas-compact/);
-    assert.doesNotMatch(skill, /local edit/);
+    assert.equal(skill, await readFile(new URL("../skills/atlas-compact/SKILL.md", import.meta.url), "utf8"));
   });
 });
 
@@ -1033,7 +1034,7 @@ test("doctor --fix --reset-skills restores the managed review skill", async () =
     assert.match(before.stdout, /\[customized-skill\] \.ai\/skills\/atlas-review\/SKILL\.md/);
     assert.equal(fix.exitCode, 0);
     assert.match(skill, /name: atlas-review/);
-    assert.doesNotMatch(skill, /local edit/);
+    assert.equal(skill, await readFile(new URL("../skills/atlas-review/SKILL.md", import.meta.url), "utf8"));
   });
 });
 

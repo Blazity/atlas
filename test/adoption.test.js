@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
+import { initCommand } from "../src/version.js";
 import { runCli } from "../src/cli.js";
 import { defaultLanguageMd, defaultMemoryReadme, initNextStepText } from "../src/templates.js";
 import { commitAll, createGitRepo } from "./helpers/git.js";
@@ -70,7 +71,8 @@ test("doctor in an uninitialized repo points at init instead of dumping a findin
 
     assert.equal(result.exitCode, 1);
     assert.match(result.stdout, /not set up/i);
-    assert.match(result.stdout, /@blazity-atlas\/core@latest init/);
+    assert.ok(result.stdout.includes(initCommand));
+    assert.doesNotMatch(result.stdout, /@latest/);
     assert.doesNotMatch(result.stdout, /missing-config/);
     assert.doesNotMatch(result.stdout, /Fixable:/);
   });

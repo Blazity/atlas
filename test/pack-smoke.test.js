@@ -6,6 +6,8 @@ import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 
+import { packageVersion } from "../src/version.js";
+
 const execFileAsync = promisify(execFile);
 
 test("packed CLI initializes and doctors a temp repo", async () => {
@@ -33,8 +35,13 @@ test("packed CLI initializes and doctors a temp repo", async () => {
     assert.match(await readFile(path.join(repo, "AGENTS.md"), "utf8"), /Check every original requirement against observed behavior/);
     assert.match(doctor.stdout, /No issues found/);
     assert.match(skill, /name: atlas-setup/);
-    assert.match(skill, /npx --yes @blazity-atlas\/core@latest init/);
-    assert.match(skill, /npx --yes @blazity-atlas\/core@latest doctor --fix/);
+    const version = await execFileAsync("npm", ["exec", "--yes", "--package", tarball, "--", "atlas", "--version"], { cwd: repo });
+    assert.equal(version.stdout.trim(), packageVersion);
+    for (const installed of [skill, reviewSkill, compactSkill]) {
+      assert.ok(installed.includes(`atlas-cli-version: "${packageVersion}"`));
+      assert.ok(installed.includes(`@blazity-atlas/core@${packageVersion}`));
+    }
+    assert.doesNotMatch(skill, /@latest/);
     assert.match(skill, /customization\.md/);
     assert.match(customization, /Atlas Customization/);
     const verification = await readFile(path.join(repo, ".ai/skills/atlas-setup/verification.md"), "utf8");

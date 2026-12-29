@@ -1,15 +1,25 @@
 ---
 name: atlas-review
 description: Use when an AI tool idea, plan, implementation, release, or incident needs an Atlas review — deciding whether to build, planning, challenging a plan or implementation, gating a release or promotion, or running a postmortem
+metadata:
+  atlas-cli-version: "0.7.0-dev.0"
 ---
 
 # Atlas Review
+
+## CLI version
+
+Use only `@blazity-atlas/core@0.7.0-dev.0`. Run the project's local `atlas --version` (in Atlas Core, `node bin/atlas.js --version`). Require an exact match, including any prerelease suffix. Reuse the same executable throughout.
+
+On mismatch, stop before writes. Show both versions. Offer to upgrade the CLI to this pin or downgrade this skill to the installed CLI’s release. Reverse the choices for a newer CLI. If the CLI is missing, offer to install the exact package above. Wait for approval.
+
+Preserve local edits. Use the complete skill from the matching package or plugin, including its references. Explain any unavailable option. Never relabel a skill, force a repair or use the CLI to move documents. Reload the skill and verify the match before resuming.
 
 ## Overview
 
 This skill is the Atlas process gate: an evidence-based checkpoint that applies the Atlas standard to an AI tool and leaves a review artifact with an explicit verdict. The goal is controlled leverage — AI that is useful in real project work without losing control: repeatable, verifiable, observable, secure, and owned.
 
-The skill is framework-agnostic and tool-agnostic: it reviews any AI tool, agent, workflow, or migration regardless of stack or vendor. It never mutates workspace structure — creating, moving, or repairing directories and config is the CLI's job. This skill only reads the workspace config and writes review artifacts into the configured results directory.
+The skill is framework-agnostic and tool-agnostic: it reviews any AI tool, agent, workflow, or migration regardless of stack or vendor. It leaves workspace structure and document locations unchanged. This skill only reads the workspace config and writes review artifacts into the configured results directory.
 
 ## Modes
 

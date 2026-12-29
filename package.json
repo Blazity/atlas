@@ -1,6 +1,6 @@
 {
   "name": "@blazity-atlas/core",
-  "version": "0.6.0",
+  "version": "0.7.0-dev.0",
   "description": "One command scaffolds the AGENTS.md, documentation structure, and repo memory every coding agent shares (Claude Code, Cursor, Codex) — and atlas doctor keeps that structure verified in CI with frozen exit codes.",
   "keywords": [
     "agents-md",
@@ -40,6 +40,8 @@
   ],
   "scripts": {
     "atlas": "node bin/atlas.js",
+    "sync:skills": "node scripts/skill-versions.js",
+    "prepack": "node scripts/skill-versions.js --check",
     "test": "node --test",
     "check": "node --test",
     "pack:smoke": "node test/pack-smoke.test.js"

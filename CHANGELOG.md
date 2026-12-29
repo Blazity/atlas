@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Setup, review, compact and propose now declare an exact CLI version. On mismatch, the agent offers to align the CLI or the skill and waits for approval. Doctor reports mismatched pins even in adopted customizations.
 - The optional `atlas-propose` skill drafts a change in chat when a project decision affects the outcome. Add it to `managedSkills` to install it. The default skill selections stay the same.
 - Doctor checks optional memory metadata and reports local context advisories. These checks do not change exit codes or rewrite project files.
 - The package includes editor schemas for workspace configuration and managed file baselines.

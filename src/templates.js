@@ -5,10 +5,6 @@ import { createConfigForTemplate, enabledManagedSkills, normalizePath, resolveAr
 
 export const managedBlockId = "artifact-paths";
 
-export function defaultConfigJson(templateName = "standard", root = ".ai") {
-  return `${JSON.stringify(createConfigForTemplate(templateName, root), null, 2)}\n`;
-}
-
 export function agentManagedBlock(root = ".ai") {
   const configReference = `\`${normalizePath(path.join(root, "config.json"))}\``;
   return [

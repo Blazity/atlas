@@ -2,7 +2,6 @@ import { lstat, mkdir, readdir, readFile, readlink, stat } from "node:fs/promise
 import path from "node:path";
 
 import { applyAction } from "./actions.js";
-import { occupiedAliases, planConfigMigrations } from "./migrations.js";
 import {
   configPath,
   createConfigForTemplate,
@@ -31,7 +30,6 @@ import { compareVersions, packageVersion, parseVersion } from "./version.js";
 import {
   agentManagedBlock,
   defaultClaudeMd,
-  defaultConfigJson,
   defaultLanguageMd,
   defaultMemoryReadme,
   managedBlockId,
@@ -105,7 +103,7 @@ export async function collectDoctorFindings(repoRoot, options = {}) {
       findings.push(manualFinding("broken-root-pointer", `${rootPointerFile} points to ${root}, but ${configRelativePath} is missing`));
       return findings;
     }
-    findings.push(fixableFinding("missing-config", `${configRelativePath} is missing`, writeConfigAction(repoRoot, options.templateName, root)));
+    findings.push(fixableFinding("missing-config", `${configRelativePath} is missing`, await writeConfigAction(repoRoot, config, root)));
   }
 
   for (const error of loaded.errors) {
@@ -151,11 +149,7 @@ export async function collectDoctorFindings(repoRoot, options = {}) {
   await addManagedFileFindings(repoRoot, root, findings);
   await addSkillLinkFindings(repoRoot, config, findings);
   await addPlaceholderFindings(repoRoot, config, findings);
-  await addAliasFindings(repoRoot, config, findings);
-  // Finish moves governed by the existing aliases before writing new ones.
-  if (loaded.exists) {
-    await addConfigMigrationFindings(repoRoot, root, config, findings);
-  }
+  if (loaded.exists) await addAliasFindings(repoRoot, config, findings);
   await addSemanticHealthFindings(repoRoot, config, findings);
   await addContextFindings(repoRoot, config, findings, options.diagnostics);
 
@@ -225,25 +219,6 @@ export async function adoptSkills(repoRoot) {
   const absolutePath = repoPath(repoRoot, lockfileRelativePath(loaded.root));
   await writeText(absolutePath, lockfileContent(packageVersion, files));
   return adopted;
-}
-
-async function addConfigMigrationFindings(repoRoot, root, config, findings) {
-  const plan = planConfigMigrations(config, await occupiedAliases(repoRoot, config));
-  for (const conflict of plan.conflicts) {
-    findings.push(advisoryFinding(
-      "config-migration-conflict",
-      `Kept ${conflict.from}. Review custom mappings and existing files before adopting ${conflict.newDefault}.`
-    ));
-  }
-  if (plan.applied.length === 0) return;
-
-  const changes = plan.applied.flatMap((migration) => migration.changes).join(", ");
-  findings.push(fixableFinding("config-migration-available", `Update legacy path aliases: ${changes}.`, {
-    type: "write",
-    relativePath: normalizePath(path.join(root, "config.json")),
-    absolutePath: configPath(repoRoot, root),
-    content: `${JSON.stringify(plan.config, null, 2)}\n`
-  }));
 }
 
 function addVersionStampFindings(config, findings) {
@@ -702,12 +677,26 @@ function rootEscapesRepo(root) {
   return normalized === ".." || normalized.startsWith("../");
 }
 
-function writeConfigAction(repoRoot, templateName = "standard", root = defaultRoot) {
+async function writeConfigAction(repoRoot, config, root) {
+  // A template alias enables future file moves. Only suggest unoccupied paths
+  // outside the workspace, never directories another workflow already owns.
+  const pathAliases = {};
+  const workspace = path.resolve(repoRoot, root);
+  for (const [alias, destination] of Object.entries(config.pathAliases)) {
+    const source = path.resolve(repoRoot, alias);
+    if (source === workspace || source.startsWith(workspace + path.sep) || workspace.startsWith(source + path.sep)) continue;
+    try {
+      await lstat(source);
+    } catch (error) {
+      if (error.code === "ENOENT") pathAliases[alias] = destination;
+    }
+  }
+
   return {
     type: "write",
     relativePath: normalizePath(path.join(root, "config.json")),
     absolutePath: configPath(repoRoot, root),
-    content: defaultConfigJson(templateName, root)
+    content: `${JSON.stringify({ ...config, pathAliases }, null, 2)}\n`
   };
 }
 

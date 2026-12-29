@@ -13,9 +13,6 @@ export async function describeFinding(finding) {
   if (action.type === "symlink") {
     return { verb: "Linked", target: `${action.relativePath} → ${action.target}` };
   }
-  if (action.type === "move") {
-    return { verb: "Moved", target: `${action.from} → ${action.to}` };
-  }
   // write
   const existed = await pathExists(action.absolutePath);
   if (finding.code === "missing-managed-block" || finding.code === "stale-managed-block") {

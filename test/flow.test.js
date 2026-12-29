@@ -89,14 +89,14 @@ test("summarizeDoctorPass reports a healthy workspace with the advisory count ap
 test("summarizeDoctorPass never claims healthy while fixable or manual findings remain", () => {
   const verdict = summarizeDoctorPass([
     { code: "missing-gitkeep", message: "gitkeep gone", severity: "fixable", fixable: true },
-    { code: "alias-target-collision", message: "collision", severity: "manual" },
+    { code: "skill-link-collision", message: "collision", severity: "manual" },
     { code: "empty-memory", message: "no memory", severity: "advisory" }
   ]);
 
   assert.equal(verdict.healthy, false);
   assert.doesNotMatch(verdict.summary, /healthy/);
   assert.equal(verdict.summary, "doctor · 2 issues remaining");
-  assert.deepEqual(verdict.remaining.map((finding) => finding.code), ["missing-gitkeep", "alias-target-collision"]);
+  assert.deepEqual(verdict.remaining.map((finding) => finding.code), ["missing-gitkeep", "skill-link-collision"]);
 });
 
 test("renderNextStepText without color is byte-identical to the plain next-step text", () => {
@@ -513,5 +513,24 @@ test("interactive setup never claims an ADR directory created during the preview
     assert.equal(await runInteractiveInit({ cwd, color: false, io }), 2);
     await assert.rejects(stat(path.join(cwd, ".ai/config.json")), { code: "ENOENT" });
     assert.equal(await readFile(path.join(cwd, "docs/adrs/0001.md"), "utf8"), "Keep this decision.");
+  });
+});
+
+test("interactive repair leaves a configured plan where the project stores it", async () => {
+  await withTempRepo(async (cwd) => {
+    const config = createConfigForTemplate("standard");
+    config.pathAliases = { "handbook/plans": "plans" };
+    await mkdir(path.join(cwd, ".ai"));
+    await writeFile(path.join(cwd, ".ai/config.json"), JSON.stringify(config));
+    await mkdir(path.join(cwd, "handbook/plans"), { recursive: true });
+    const file = path.join(cwd, "handbook/plans/feature.md");
+    await writeFile(file, "Keep the plan.");
+    await commitAll(cwd);
+    const notes = [];
+    const io = makeIo({ confirm: async () => true, note: (text) => notes.push(text) });
+    assert.equal(await runInteractiveInit({ cwd, color: false, io }), 0);
+    assert.doesNotMatch(notes.join("\n"), /Moved|handbook\/plans\/feature/);
+    assert.equal(await readFile(file, "utf8"), "Keep the plan.");
+    await assert.rejects(stat(path.join(cwd, ".ai/plans/feature.md")), { code: "ENOENT" });
   });
 });

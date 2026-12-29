@@ -20,7 +20,7 @@ Use the linked check for the behavior you change, within the permissions for the
 Check every original requirement against observed behavior, including a counterexample. State any unverified scope.
 Apply accepted amendments. If the request is missing, say so. A draft plan or passing test alone cannot establish what was requested.
 Before writing memory, vocabulary, skill outputs, or any plans, research, decisions, ADRs or results the config enables, resolve the destination through `artifactRoot`, `paths`, and `pathAliases`. A path set to `null` is disabled: do not create it.
-If an imported skill, template, or instruction mentions a different path, map it through `.ai/config.json` before reading or writing files.
+Use aliases for new outputs. Read and edit existing documents in place. Move them only with explicit approval.
 Do not create new documentation roots unless `.ai/config.json` explicitly allows them.
 
 ## Atlas Documentation Rules

@@ -146,8 +146,9 @@ test("skill-link collisions carry a remediation hint", async () => {
 
     assert.equal(result.exitCode, 2);
     assert.match(result.stdout, /\[skill-link-collision\]/);
-    assert.match(result.stdout, /move .*\.ai\/skills/);
-    assert.match(result.stdout, /delete the emptied \.claude\/skills/);
+    assert.match(result.stdout, /Review its skills alongside \.ai\/skills/);
+    assert.doesNotMatch(result.stdout, /delete the emptied/);
+    assert.equal(await readFile(path.join(directory, ".claude/skills/my-skill/SKILL.md"), "utf8"), "mine\n");
     assert.match(result.stdout, /doctor --fix/);
   });
 });

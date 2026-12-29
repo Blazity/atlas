@@ -89,7 +89,9 @@ This repository runs on Atlas. Its own workspace is the demo:
 
 A new Atlas workspace skips template aliases for paths that already exist. For example, an existing `docs/adrs` directory stays in place. The [setup skill](skills/atlas-setup/SKILL.md) can link to that index or offer to replace overlapping parts of another workflow, such as Superpowers, with Atlas. The team decides what to switch and which records to keep.
 
-An existing workspace keeps its configured `pathAliases`. Both `atlas init` and `atlas doctor --fix` can move files from those paths. Review `atlas init --dry-run` before applying changes.
+Existing workspaces keep their `pathAliases`. Agents use them to route new outputs. Existing documents stay where they are, even during `atlas init` and `atlas doctor --fix --force`. A document under an alias no longer causes a CI failure. Teams that relied on automatic moves can ask the setup agent to propose specific source and destination paths. The agent moves approved files, updates links and checks the result.
+
+Older setup and review skills also stay in place. Doctor flags possible overlap and can install missing Atlas skills under their current names.
 
 ## Checking project decisions
 

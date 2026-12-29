@@ -11,7 +11,8 @@ The CLI manages workspace structure. The agent learns how the project works. For
 
 Use the repository's pinned CLI. In Atlas Core itself run `node bin/atlas.js`. In a consumer project start with `npx --no-install @blazity-atlas/core doctor`. Fall back to the published package (`npx --yes @blazity-atlas/core@latest doctor`) only if Atlas is absent locally and the project permits it. Use the same CLI for the remaining commands.
 
-- Before running `init` or `doctor --fix`, check for existing workflows such as Superpowers, project skills or an architecture decision record (ADR) index. Use `init --dry-run` with the intended template and root to preview the scaffold.
+- Before running `init` or `doctor --fix`, check for existing workflows such as Superpowers, project skills or an architecture decision record (ADR) index.
+- Older CLIs can move documents. Before every `init` or `doctor --fix`, run `init --dry-run` with the same CLI, template and root. If the preview shows `Would move`, fails or is unavailable, stop before writing. Report the blocker. Use a compatible CLI only if the project permits it and repeat the preview. Even approved moves belong to the agent.
 - Start in the Git repository root. For a new workspace run `init` (published fallback `npx --yes @blazity-atlas/core@latest init`). Choose `--template minimal` when the project already handles planning and review.
 - Only fixable or manual findings block setup. Advisory findings do not count as unclean. For fixable drift, inspect the proposed repairs before using `doctor --fix` (published fallback `npx --yes @blazity-atlas/core@latest doctor --fix`). Respect a dirty worktree refusal. Do not use `--force` automatically. Report manual conflicts before editing.
 - Rerun `doctor` after repairs. If a repair changed this skill, re-read this skill file before continuing.
@@ -34,7 +35,7 @@ If two workflows cover the same task, offer to replace the overlapping part with
 
 For example, a project may use Superpowers for planning and keep numbered ADRs. If the team wants Atlas to handle planning, point new plans to the configured path. Link the existing ADR index and preserve decision history, identifiers and references. Keep unrelated skills. Avoid maintaining two copies of the same decision.
 
-Use `pathAliases` to route new outputs. Read and update existing documents in place. Neither `init` nor `doctor --fix` moves them. If older skill folders coexist with Atlas skills, compare their contents before recommending a change.
+Use `pathAliases` to route new outputs. Read and update existing documents in place. Never use the CLI to move documents. If older skill folders coexist with Atlas skills, compare their contents before recommending a change.
 
 When a move is useful, show concrete file moves with each source, destination and affected reference. Get explicit approval for that scope, including any template or alias changes. Reuse approval already given. Move only the approved files yourself. Stop on a destination conflict and preserve both versions. Update inbound links, verify the contents and references, then run `doctor`.
 
@@ -66,7 +67,7 @@ Depersonalize everything durable. Describe the constraint and why it matters. Om
 
 For initial setup or a change to how the application is checked, read [verification.md](verification.md) beside this skill. Try one real workflow locally if permitted. Prefer a working test link. Create a project-specific skill only when replay requires more context. Keep blocked checks and failed behavior visible. Skip example flows in a fresh starter that will be removed during project setup.
 
-Run `doctor` again. On a completed setup, make the final act setting `setupState` from `"scaffolded"` to `"configured"` in the discovered config. This records onboarding, not a product test result.
+Run `doctor` again. Leave setup pending if a fixable or manual finding remains. On a completed setup, make the final act setting `setupState` from `"scaffolded"` to `"configured"` in the discovered config. This records onboarding, not a product test result.
 
 Report what changed, what ran, the observed result and remaining gaps. Offer a first-value proof in a fresh agent context using only the repository. Have it replay the check and cite evidence. Repeating the author's own summary does not count as proof.
 

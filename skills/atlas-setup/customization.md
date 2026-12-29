@@ -62,8 +62,7 @@ Use configured paths, not hardcoded locations.
 
 ## Completion
 
-After applying customization:
-
-1. Run `doctor` with the same CLI used for setup.
-2. Stop if doctor reports manual conflicts.
-3. Summarize the customization choices and files changed.
+1. Run `doctor` with the same CLI used for setup. Stop on manual conflicts.
+2. For fixable findings, follow the setup skill’s preview and repair steps. If the preview fails, proposes a move or the worktree is dirty, report the pending repair. Never force it. Otherwise run `doctor --fix` within the approved scope.
+3. Rerun `doctor` and verify each newly enabled skill exists under the configured `paths.skills`. If a skill is missing or a blocking finding remains, report setup as incomplete.
+4. Summarize the choices and files changed.

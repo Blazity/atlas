@@ -7,7 +7,7 @@ import {
   createConfigForTemplate,
   isPathEnabled,
   normalizePath,
-  resolveAliasDestination,
+  enabledManagedSkills,
   resolveArtifactPath,
   validateConfig
 } from "./config.js";
@@ -133,10 +133,7 @@ export async function collectDoctorFindings(repoRoot, options = {}) {
   await addRootPointerFindings(repoRoot, root, findings);
   await addRequiredArtifactFindings(repoRoot, config, findings);
   await addGitkeepFindings(repoRoot, config, findings);
-  // Legacy moves must precede the managed-skill findings: applyFixes runs in
-  // array order, so a legacy file is relocated before any managed write lands
-  // on the new path (a write-first order would trip the move overwrite guard).
-  await addLegacySkillMigrationFindings(repoRoot, config, findings);
+  await addLegacySkillAdvisories(repoRoot, config, findings);
   await addMaintenanceSkillFindings(repoRoot, config, findings, { lockfile, resetSkills: Boolean(options.resetSkills) });
   const scan = options.securityScanner ?? scanSecurityContext;
   try {
@@ -149,7 +146,6 @@ export async function collectDoctorFindings(repoRoot, options = {}) {
   await addManagedFileFindings(repoRoot, root, findings);
   await addSkillLinkFindings(repoRoot, config, findings);
   await addPlaceholderFindings(repoRoot, config, findings);
-  if (loaded.exists) await addAliasFindings(repoRoot, config, findings);
   await addSemanticHealthFindings(repoRoot, config, findings);
   await addContextFindings(repoRoot, config, findings, options.diagnostics);
 
@@ -346,46 +342,22 @@ async function addGitkeepFindings(repoRoot, config, findings) {
   }
 }
 
-// Managed skills lived at skills/setup and skills/review before the rename to
-// the collision-safe prefixed directories; doctor migrates old installs.
-const legacySkillMigrations = [
-  { legacyName: "setup", currentName: "atlas-setup", fileNames: ["SKILL.md", "customization.md"] },
-  { legacyName: "review", currentName: "atlas-review", fileNames: ["SKILL.md"] }
-];
-
-async function addLegacySkillMigrationFindings(repoRoot, config, findings) {
-  const skillsRoot = resolveArtifactPath(config, "skills");
-  for (const migration of legacySkillMigrations) {
-    let currentBlocksMove = false;
-    for (const fileName of migration.fileNames) {
-      const from = normalizePath(path.join(skillsRoot, migration.legacyName, fileName));
-      const fromAbsolutePath = repoPath(repoRoot, from);
-      if ((await getPathKind(fromAbsolutePath)) !== "file") {
-        continue;
-      }
-
-      const to = normalizePath(path.join(skillsRoot, migration.currentName, fileName));
-      const toAbsolutePath = repoPath(repoRoot, to);
-      if (await fileExists(toAbsolutePath)) {
-        currentBlocksMove = true;
-      } else {
-        findings.push(fixableFinding("misplaced-legacy-skill", `${from} should move to ${to}`, {
-          type: "move",
-          from,
-          to,
-          fromAbsolutePath,
-          toAbsolutePath
-        }));
-      }
-    }
-
-    if (currentBlocksMove) {
-      const legacyPath = normalizePath(path.join(skillsRoot, migration.legacyName));
-      const currentPath = normalizePath(path.join(skillsRoot, migration.currentName));
+// Short skill names may also belong to a project or another plugin.
+async function addLegacySkillAdvisories(repoRoot, config, findings) {
+  const root = resolveArtifactPath(config, "skills");
+  const enabled = enabledManagedSkills(config);
+  for (const name of ["setup", "review"]) {
+    if (!enabled.includes(`atlas-${name}`)) continue;
+    const legacy = normalizePath(path.join(root, name));
+    const current = normalizePath(path.join(root, `atlas-${name}`));
+    const files = name === "setup" ? ["SKILL.md", "customization.md"] : ["SKILL.md"];
+    for (const file of files) {
+      if ((await getPathKind(repoPath(repoRoot, path.join(legacy, file)))) !== "file") continue;
       findings.push(advisoryFinding(
         "legacy-skill-directory",
-        `${legacyPath} is superseded by ${currentPath} — delete the legacy directory manually`
+        `${legacy} may overlap with ${current}. Compare their instructions before consolidating them.`
       ));
+      break;
     }
   }
 }
@@ -539,7 +511,7 @@ async function addSkillLinkFindings(repoRoot, config, findings) {
       const skillsRelativePath = resolveArtifactPath(config, "skills");
       findings.push(manualFinding(
         "skill-link-collision",
-        `${relativePath} exists but is not a symlink — move its contents into ${skillsRelativePath}/, delete the emptied ${relativePath} (its contents stay discoverable through the symlink), then run atlas doctor --fix`
+        `${relativePath} exists but is not a symlink. Review its skills alongside ${skillsRelativePath}/ with the setup agent. Agree on any moves or disable this surface before running atlas doctor --fix.`
       ));
       continue;
     }
@@ -561,46 +533,6 @@ async function addPlaceholderFindings(repoRoot, config, findings) {
     const content = await readTextIfExists(repoPath(repoRoot, relativePath));
     if (content && (content.includes("{{") || content.includes("<!-- TODO"))) {
       findings.push(advisoryFinding("unresolved-placeholder", `${relativePath} still contains scaffold placeholders`));
-    }
-  }
-}
-
-async function addAliasFindings(repoRoot, config, findings) {
-  const seenFiles = new Set();
-  for (const alias of Object.keys(config.pathAliases)) {
-    const aliasRelativePath = normalizePath(alias);
-    const aliasAbsolutePath = repoPath(repoRoot, aliasRelativePath);
-    if (!(await fileExists(aliasAbsolutePath))) {
-      continue;
-    }
-
-    const kind = await getPathKind(aliasAbsolutePath);
-    if (kind !== "directory") {
-      findings.push(manualFinding("alias-root-collision", `${aliasRelativePath} exists but is not a directory`));
-      continue;
-    }
-
-    const files = await listFiles(aliasAbsolutePath, aliasRelativePath);
-    for (const file of files) {
-      if (seenFiles.has(file)) {
-        continue;
-      }
-      seenFiles.add(file);
-
-      const to = resolveAliasDestination(config, file);
-      const fromAbsolutePath = repoPath(repoRoot, file);
-      const toAbsolutePath = repoPath(repoRoot, to);
-      if (await fileExists(toAbsolutePath)) {
-        findings.push(manualFinding("alias-target-collision", `${file} maps to ${to}, but the target already exists`));
-      } else {
-        findings.push(fixableFinding("misplaced-alias-file", `${file} should move to ${to}`, {
-          type: "move",
-          from: file,
-          to,
-          fromAbsolutePath,
-          toAbsolutePath
-        }));
-      }
     }
   }
 }
@@ -678,8 +610,7 @@ function rootEscapesRepo(root) {
 }
 
 async function writeConfigAction(repoRoot, config, root) {
-  // A template alias enables future file moves. Only suggest unoccupied paths
-  // outside the workspace, never directories another workflow already owns.
+  // Avoid redirecting new work away from an existing documentation directory.
   const pathAliases = {};
   const workspace = path.resolve(repoRoot, root);
   for (const [alias, destination] of Object.entries(config.pathAliases)) {
@@ -725,23 +656,6 @@ async function getPathKind(absolutePath) {
   } catch {
     return "missing";
   }
-}
-
-async function listFiles(absoluteRoot, relativeRoot) {
-  const entries = await readdir(absoluteRoot, { withFileTypes: true });
-  const files = [];
-
-  for (const entry of entries) {
-    const absolutePath = path.join(absoluteRoot, entry.name);
-    const relativePath = normalizePath(path.join(relativeRoot, entry.name));
-    if (entry.isDirectory()) {
-      files.push(...await listFiles(absolutePath, relativePath));
-    } else if (entry.isFile()) {
-      files.push(relativePath);
-    }
-  }
-
-  return files;
 }
 
 export async function ensureEmptyDirectory(pathToCreate) {

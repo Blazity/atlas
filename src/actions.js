@@ -1,4 +1,4 @@
-import { mkdir, rename, rm, symlink, lstat } from "node:fs/promises";
+import { mkdir, rm, symlink, lstat } from "node:fs/promises";
 import path from "node:path";
 
 import { pathExists, writeText } from "./repo.js";
@@ -12,15 +12,6 @@ export async function applyAction(action) {
   if (action.type === "write") {
     await mkdir(path.dirname(action.absolutePath), { recursive: true });
     await writeText(action.absolutePath, action.content);
-    return;
-  }
-
-  if (action.type === "move") {
-    if (await pathExists(action.toAbsolutePath)) {
-      throw new Error(`Refusing to overwrite ${action.to}`);
-    }
-    await mkdir(path.dirname(action.toAbsolutePath), { recursive: true });
-    await rename(action.fromAbsolutePath, action.toAbsolutePath);
     return;
   }
 

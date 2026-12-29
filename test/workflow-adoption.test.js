@@ -29,6 +29,9 @@ for (const version of ["0.3.0", undefined]) {
     const file = path.join(cwd, ".team/config.json");
     await mkdir(path.dirname(file));
     await writeFile(file, JSON.stringify(config));
+    const decision = path.join(cwd, "handbook/decisions/001.md");
+    await mkdir(path.dirname(decision), { recursive: true });
+    await writeFile(decision, "Keep the original ADR.");
     await commitAll(cwd);
     const init = await runCli(["init", "--ci", "--root", ".team"], { cwd });
     assert.equal(init.exitCode, 0);
@@ -36,6 +39,8 @@ for (const version of ["0.3.0", undefined]) {
     await commitAll(cwd);
     assert.equal((await runCli(["doctor", "--fix"], { cwd })).exitCode, 0);
     assert.deepEqual(JSON.parse(await readFile(file, "utf8")).pathAliases, config.pathAliases);
+    assert.equal(await readFile(decision, "utf8"), "Keep the original ADR.");
+    await assert.rejects(readFile(path.join(cwd, ".team/decisions/adrs/001.md")), { code: "ENOENT" });
   });
 }
 
@@ -82,3 +87,39 @@ test("a workspace under docs never aliases its own planning paths", async (t) =>
   assert.deepEqual(config.pathAliases, {});
   assert.equal((await runCli(["doctor"], { cwd })).exitCode, 0);
 });
+
+for (const args of [["init", "--ci"], ["doctor", "--fix"], ["doctor", "--fix", "--force", "--reset-skills"]]) {
+  test(`${args.join(" ")} preserves documents under configured aliases during a real repair`, async (t) => {
+    const cwd = await project(t);
+    const config = createConfigForTemplate("standard", ".team");
+    config.pathAliases = {
+      "docs/superpowers/plans": "plans",
+      "docs/superpowers/specs": "research",
+      "handbook/decisions": "decisions/adrs"
+    };
+    await mkdir(path.join(cwd, ".team"));
+    const configPath = path.join(cwd, ".team/config.json");
+    await writeFile(configPath, JSON.stringify(config));
+    await commitAll(cwd);
+    assert.equal((await runCli(["init", "--ci", "--root", ".team"], { cwd })).exitCode, 0);
+    for (const dir of Object.keys(config.pathAliases)) {
+      await mkdir(path.join(cwd, dir, "nested"), { recursive: true });
+      await writeFile(path.join(cwd, dir, "nested/record.md"), dir);
+    }
+    const missing = path.join(cwd, ".team/skills/atlas-compact/SKILL.md");
+    await rm(missing);
+    await commitAll(cwd);
+    const preview = await runCli(["init", "--dry-run"], { cwd });
+    assert.equal(preview.exitCode, 0);
+    assert.doesNotMatch(preview.stdout, /Would move/i);
+    const repaired = await runCli(args, { cwd });
+    assert.equal(repaired.exitCode, 0, repaired.stdout + repaired.stderr);
+    assert.match(await readFile(missing, "utf8"), /name: atlas-compact/);
+    for (const [dir, target] of Object.entries(config.pathAliases)) {
+      assert.equal(await readFile(path.join(cwd, dir, "nested/record.md"), "utf8"), dir);
+      await assert.rejects(readFile(path.join(cwd, ".team", target, "nested/record.md")), { code: "ENOENT" });
+    }
+    assert.deepEqual(JSON.parse(await readFile(configPath, "utf8")).pathAliases, config.pathAliases);
+    assert.equal((await runCli(["doctor"], { cwd })).exitCode, 0);
+  });
+}

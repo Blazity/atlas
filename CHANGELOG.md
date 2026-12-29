@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- New workspaces skip template aliases for existing paths. The setup skill offers to consolidate overlapping workflows with approval. Upgrades keep configured aliases.
+- Document moves are agent-only. Aliases guide new outputs. Documents under existing aliases no longer trigger repairs or CI failures, and the CLI leaves older skill files in place. The setup agent proposes moves for approval and verifies the updated links.
+- New workspaces skip template aliases for existing paths. Upgrades keep configured aliases.
 - The managed instruction block and setup verification guide ask agents to check the original request and accepted amendments against observed behavior, try a counterexample and identify gaps in coverage.
 - The managed setup skill now starts with existing tests and can teach a new agent to repeat one local workflow. A new verification reference ships with setup. Project-specific skills remain outside Atlas repair and reset operations.
 - The instruction block points to the memory index so agents can load relevant decisions on demand. Review the block and setup skill updates with `atlas doctor` when upgrading.

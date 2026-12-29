@@ -170,37 +170,27 @@ test("init --dry-run does not write files", async () => {
   });
 });
 
-test("doctor --fix moves files from explicit alias roots", async () => {
+test("documents in a default alias remain in place and never block unrelated repairs", async () => {
   await withTempRepo(async (directory) => {
     await runCli(["init"], { cwd: directory });
-    await commitAll(directory, "initialize harness");
-    await mkdir(path.join(directory, "docs/plans"), { recursive: true });
-    await writeFile(path.join(directory, "docs/plans/example.md"), "# Plan\n");
-    await commitAll(directory, "add legacy plan");
+    const source = path.join(directory, "docs/plans/example.md");
+    const destination = path.join(directory, ".ai/plans/example.md");
+    await mkdir(path.dirname(source), { recursive: true });
+    await writeFile(source, "original");
+    await commitAll(directory);
+    assert.equal((await runCli(["doctor"], { cwd: directory })).exitCode, 0);
+    assert.equal((await runCli(["doctor", "--fix"], { cwd: directory })).exitCode, 0);
+    assert.equal(await readFile(source, "utf8"), "original");
+    await assert.rejects(stat(destination), { code: "ENOENT" });
 
-    const before = await runCli(["doctor"], { cwd: directory });
+    await writeFile(destination, "different");
+    await rm(path.join(directory, "CLAUDE.md"));
+    await commitAll(directory);
     const fix = await runCli(["doctor", "--fix"], { cwd: directory });
-
-    assert.equal(before.exitCode, 1);
-    assert.match(before.stdout, /docs\/plans\/example.md/);
     assert.equal(fix.exitCode, 0);
-    assert.equal(await readFile(path.join(directory, ".ai/plans/example.md"), "utf8"), "# Plan\n");
-    await assert.rejects(stat(path.join(directory, "docs/plans/example.md")), /ENOENT/);
-  });
-});
-
-test("doctor --fix reports alias target collisions as manual", async () => {
-  await withTempRepo(async (directory) => {
-    await runCli(["init"], { cwd: directory });
-    await mkdir(path.join(directory, "docs/plans"), { recursive: true });
-    await writeFile(path.join(directory, "docs/plans/example.md"), "legacy\n");
-    await writeFile(path.join(directory, ".ai/plans/example.md"), "canonical\n");
-
-    const result = await runCli(["doctor", "--fix"], { cwd: directory });
-
-    assert.equal(result.exitCode, 2);
-    assert.match(result.stdout, /manual/i);
-    assert.equal(await readFile(path.join(directory, ".ai/plans/example.md"), "utf8"), "canonical\n");
+    assert.equal(await readFile(source, "utf8"), "original");
+    assert.equal(await readFile(destination, "utf8"), "different");
+    assert.match(await readFile(path.join(directory, "CLAUDE.md"), "utf8"), /@AGENTS.md/);
   });
 });
 
@@ -227,6 +217,7 @@ test("doctor --fix refuses to mutate a dirty worktree unless forced", async () =
     await runCli(["init"], { cwd: directory });
     await commitAll(directory, "initialize harness");
     await writeFile(path.join(directory, "unrelated.txt"), "dirty\n");
+    await rm(path.join(directory, "CLAUDE.md"));
     await mkdir(path.join(directory, "docs/plans"), { recursive: true });
     await writeFile(path.join(directory, "docs/plans/example.md"), "# Plan\n");
 
@@ -239,7 +230,8 @@ test("doctor --fix refuses to mutate a dirty worktree unless forced", async () =
     const forced = await runCli(["doctor", "--fix", "--force"], { cwd: directory });
 
     assert.equal(forced.exitCode, 0);
-    assert.equal(await readFile(path.join(directory, ".ai/plans/example.md"), "utf8"), "# Plan\n");
+    assert.match(await readFile(path.join(directory, "CLAUDE.md"), "utf8"), /@AGENTS.md/);
+    assert.equal(await readFile(path.join(directory, "docs/plans/example.md"), "utf8"), "# Plan\n");
   });
 });
 
@@ -357,7 +349,7 @@ test("doctor rejects pathAliases that escape the repository", async () => {
   });
 });
 
-test("doctor reports alias roots that are files as manual conflicts", async () => {
+test("an alias matching a regular file leaves it alone", async () => {
   await withTempRepo(async (directory) => {
     await runCli(["init"], { cwd: directory });
     await mkdir(path.join(directory, "docs"), { recursive: true });
@@ -365,8 +357,8 @@ test("doctor reports alias roots that are files as manual conflicts", async () =
 
     const result = await runCli(["doctor"], { cwd: directory });
 
-    assert.equal(result.exitCode, 2);
-    assert.match(result.stdout, /docs\/specs exists but is not a directory/);
+    assert.equal(result.exitCode, 0);
+    assert.equal(await readFile(path.join(directory, "docs/specs"), "utf8"), "not a directory\n");
   });
 });
 
@@ -1045,7 +1037,7 @@ test("doctor --fix --reset-skills restores the managed review skill", async () =
   });
 });
 
-test("doctor --fix migrates an old-layout workspace to the prefixed skill directories", async () => {
+test("doctor restores managed skills without moving legacy skill documents", async () => {
   await withTempRepo(async (directory) => {
     await runCli(["init"], { cwd: directory });
     // Simulate a workspace installed before the rename: managed files live under
@@ -1060,21 +1052,25 @@ test("doctor --fix migrates an old-layout workspace to the prefixed skill direct
     await rename(path.join(directory, ".ai/skills/atlas-review/SKILL.md"), path.join(directory, ".ai/skills/review/SKILL.md"));
     await rm(path.join(directory, ".ai/skills/atlas-setup"), { recursive: true });
     await rm(path.join(directory, ".ai/skills/atlas-review"), { recursive: true });
+    const originals = ["setup/SKILL.md", "setup/customization.md", "review/SKILL.md"];
+    for (const file of originals) {
+      await writeFile(path.join(directory, ".ai/skills", file), `Local instructions for ${file}`);
+    }
 
     const before = await runCli(["doctor"], { cwd: directory });
     const fix = await runCli(["doctor", "--fix", "--force"], { cwd: directory });
     const after = await runCli(["doctor"], { cwd: directory });
 
     assert.equal(before.exitCode, 1);
-    assert.match(before.stdout, /\.ai\/skills\/setup\/SKILL\.md should move to \.ai\/skills\/atlas-setup\/SKILL\.md/);
-    assert.match(before.stdout, /\.ai\/skills\/setup\/customization\.md should move to \.ai\/skills\/atlas-setup\/customization\.md/);
-    assert.match(before.stdout, /\.ai\/skills\/review\/SKILL\.md should move to \.ai\/skills\/atlas-review\/SKILL\.md/);
+    assert.match(before.stdout, /legacy-skill-directory/);
+    assert.doesNotMatch(before.stdout, /should move/);
     assert.equal(fix.exitCode, 0);
     assert.equal(after.exitCode, 0);
     assert.match(await readFile(path.join(directory, ".ai/skills/atlas-setup/SKILL.md"), "utf8"), /name: atlas-setup/);
     assert.match(await readFile(path.join(directory, ".ai/skills/atlas-review/SKILL.md"), "utf8"), /name: atlas-review/);
-    await assert.rejects(stat(path.join(directory, ".ai/skills/setup/SKILL.md")), /ENOENT/);
-    await assert.rejects(stat(path.join(directory, ".ai/skills/review/SKILL.md")), /ENOENT/);
+    for (const file of originals) {
+      assert.equal(await readFile(path.join(directory, ".ai/skills", file), "utf8"), `Local instructions for ${file}`);
+    }
   });
 });
 
@@ -1089,8 +1085,8 @@ test("doctor reports a legacy skill directory alongside the new one as an adviso
 
     assert.equal(report.exitCode, 0);
     assert.match(report.stdout, /^Advisory:$/m);
-    assert.match(report.stdout, /\[legacy-skill-directory\] \.ai\/skills\/setup is superseded by \.ai\/skills\/atlas-setup/);
-    assert.match(report.stdout, /delete the legacy directory manually/);
+    assert.match(report.stdout, /\[legacy-skill-directory\] \.ai\/skills\/setup.*\.ai\/skills\/atlas-setup/);
+    assert.doesNotMatch(report.stdout, /delete the legacy directory/);
     assert.equal(fix.exitCode, 0);
     assert.equal(await readFile(path.join(directory, ".ai/skills/setup/SKILL.md"), "utf8"), "legacy copy\n");
   });

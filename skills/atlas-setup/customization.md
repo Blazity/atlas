@@ -16,7 +16,7 @@ The CLI owns templates, paths, managed files, symlinks, and repair behavior. Thi
 - Prefer concrete choices with a recommended default.
 - Do not invent product, ownership, deployment, or workflow facts.
 - Do not create new artifact roots unless the user explicitly asks for them.
-- If customization changes artifact paths, update the config first and run `doctor` before moving files.
+- Changing artifact paths only affects routing. Follow the setup skill’s approval and verification steps for any document moves.
 
 ## Interview Areas
 

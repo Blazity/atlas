@@ -60,7 +60,7 @@ export function exitCodeForFindings(findings) {
 }
 
 const VERB_WIDTH = 8;
-const DRY_VERB = { Created: "Would create", Updated: "Would update", Linked: "Would link", Moved: "Would move" };
+const DRY_VERB = { Created: "Would create", Updated: "Would update", Linked: "Would link" };
 
 export function formatApplied(actions, { dryRun = false } = {}) {
   if (actions.length === 0) {

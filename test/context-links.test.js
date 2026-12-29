@@ -1,16 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
 import { runCli } from "../src/cli.js";
-import { commitAll, createGitRepo } from "./helpers/git.js";
+import { commitAll, temporaryRepo } from "./helpers/git.js";
 
 async function workspace(t) {
-  const cwd = await mkdtemp(path.join(tmpdir(), "atlas-links-"));
-  t.after(() => rm(cwd, { recursive: true, force: true }));
-  await createGitRepo(cwd);
+  const cwd = await temporaryRepo(t);
   const init = await runCli(["init", "--template", "minimal", "--root", ".team"], { cwd });
   assert.equal(init.exitCode, 0);
   return cwd;

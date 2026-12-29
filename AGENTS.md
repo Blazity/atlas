@@ -12,21 +12,14 @@ Atlas Core is the installable layer of Blazity's Atlas standard for AI-assisted 
 
 <!-- BEGIN ATLAS: artifact-paths -->
 
-## Atlas Artifact Paths
+## Project context
 
-`.ai/config.json` is the source of truth for AI artifact locations in this repository.
-Start with the index in `paths.memory` (README.md). Read the entries and vocabulary (`paths.language`) relevant to the task. Check existing files if the index is incomplete.
-Use the linked check for the behavior you change, within the permissions for the task. Update it alongside intentional changes. Report unexpected differences before revising expectations.
-Check every original requirement against observed behavior, including a counterexample. State any unverified scope.
-Apply accepted amendments. If the request is missing, say so. A draft plan or passing test alone cannot establish what was requested.
-Before writing memory, vocabulary, skill outputs, or any plans, research, decisions, ADRs or results the config enables, resolve the destination through `artifactRoot`, `paths`, and `pathAliases`. A path set to `null` is disabled: do not create it.
-Use aliases for new outputs. Read and edit existing documents in place. Move them only with explicit approval.
-Do not create new documentation roots unless `.ai/config.json` explicitly allows them.
+When a project decision affects the task, follow its entry in the [memory index](.ai/memory/README.md). Consult the [vocabulary](.ai/LANGUAGE.md) when a term matters.
 
-## Atlas Documentation Rules
+For behavior changes, run the relevant existing check within the task's permissions. Apply accepted amendments. Check every original requirement against observed behavior, including a counterexample. State any unverified scope. Report missing requirements or conflicts before changing expectations.
 
-Durable documentation records needs, decisions, and reasons, never individuals or internal process.
-Write "memory was needed to persist context across runs", not "<name> wanted memory".
-Keep personal names, private schedules, internal-only references, and absolute local paths out of workspace artifacts.
+Use the [workspace config](.ai/config.json) to route new records through enabled paths and aliases. Leave disabled paths unused. Edit existing records in place. Move documents only with explicit approval.
+
+Record each decision once, with its reason and source. Omit personal details, private discussions and absolute local paths.
 
 <!-- END ATLAS: artifact-paths -->

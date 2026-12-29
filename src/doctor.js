@@ -22,6 +22,7 @@ import {
   readLockfile,
   sha256
 } from "./lockfile.js";
+import { skillVersion } from "./skill-frontmatter.js";
 import { memoryEntries, memoryFindings } from "./memory.js";
 import { applyManagedBlock, inspectManagedBlock, managedBlockBody } from "./managed-blocks.js";
 import { fileExists, readTextIfExists, repoPath, writeText } from "./repo.js";
@@ -103,6 +104,19 @@ export async function collectDoctorFindings(repoRoot, options = {}) {
       findings.push(manualFinding("broken-root-pointer", `${rootPointerFile} points to ${root}, but ${configRelativePath} is missing`));
       return findings;
     }
+    // Record the choice in the initial config so later repairs respect it.
+    for (const surface of [...config.agentSurfaces]) {
+      const link = agentSurfaceLinks[surface];
+      const absolute = repoPath(repoRoot, link);
+      const target = await existingLink(absolute);
+      if (target === null || target === undefined) continue;
+      const expected = repoPath(repoRoot, resolveArtifactPath(config, "skills"));
+      if (path.resolve(path.dirname(absolute), target) === path.resolve(expected)) continue;
+      config.agentSurfaces = config.agentSurfaces.filter((name) => name !== surface);
+      findings.push(advisoryFinding("existing-skill-link",
+        `Keeping ${link} for project skills. To connect Atlas instead, review the target and opt into "${surface}" in agentSurfaces.`,
+        { file: link }));
+    }
     findings.push(fixableFinding("missing-config", `${configRelativePath} is missing`, await writeConfigAction(repoRoot, config, root)));
   }
 
@@ -121,8 +135,15 @@ export async function collectDoctorFindings(repoRoot, options = {}) {
   const lockfile = await readLockfile(repoRoot, root);
   if (lockfile.error) {
     findings.push(manualFinding("invalid-lockfile", `${lockfileRelativePath(root)} is not valid JSON: ${lockfile.error}`));
-  } else if (loaded.exists && !lockfile.exists) {
-    findings.push(fixableFinding("missing-lockfile", `${lockfileRelativePath(root)} is missing — it records managed-skill baselines`, {
+  }
+
+  await addRootPointerFindings(repoRoot, root, findings);
+  await addRequiredArtifactFindings(repoRoot, config, findings);
+  await addGitkeepFindings(repoRoot, config, findings);
+  await addLegacySkillAdvisories(repoRoot, config, findings);
+  await addMaintenanceSkillFindings(repoRoot, config, findings, { lockfile, resetSkills: Boolean(options.resetSkills), read: options.readManagedSkill ?? readFile });
+  if (loaded.exists && !lockfile.exists && !findings.some((f) => f.severity === "manual")) {
+    findings.push(fixableFinding("missing-lockfile", `${lockfileRelativePath(root)} is missing. It records managed skill baselines`, {
       type: "write",
       relativePath: lockfileRelativePath(root),
       absolutePath: repoPath(repoRoot, lockfileRelativePath(root)),
@@ -130,21 +151,16 @@ export async function collectDoctorFindings(repoRoot, options = {}) {
     }));
   }
 
-  await addRootPointerFindings(repoRoot, root, findings);
-  await addRequiredArtifactFindings(repoRoot, config, findings);
-  await addGitkeepFindings(repoRoot, config, findings);
-  await addLegacySkillAdvisories(repoRoot, config, findings);
-  await addMaintenanceSkillFindings(repoRoot, config, findings, { lockfile, resetSkills: Boolean(options.resetSkills) });
   const scan = options.securityScanner ?? scanSecurityContext;
   try {
-    const managedSkillDriftFindings = findings.filter((finding) => finding.code === "customized-skill");
+    const managedSkillDriftFindings = findings.filter((finding) => finding.code === "customized-skill" && !finding.adopted);
     const advisories = await scan(repoRoot, config, { managedSkillDriftFindings });
     for (const advisory of advisories) findings.push(advisory);
   } catch {
     findings.push(incompleteScanFinding());
   }
-  await addManagedFileFindings(repoRoot, root, findings);
-  await addSkillLinkFindings(repoRoot, config, findings);
+  await addManagedFileFindings(repoRoot, root, config, findings);
+  await addSkillLinkFindings(repoRoot, config, findings, loaded.exists && lockfile.exists);
   await addPlaceholderFindings(repoRoot, config, findings);
   await addSemanticHealthFindings(repoRoot, config, findings);
   await addContextFindings(repoRoot, config, findings, options.diagnostics);
@@ -164,27 +180,31 @@ export async function applyFixes(findings) {
 // (init and doctor --fix), so the workspace always records which package
 // version last wrote it and which managed-file contents it installed.
 export async function finalizeWorkspaceMetadata(repoRoot) {
+  const changes = [];
   const loaded = await loadConfig(repoRoot);
   if (!loaded.exists || loaded.errors.length > 0) {
-    return;
+    return changes;
   }
 
   if (loaded.config.atlasVersion !== packageVersion) {
     const { schemaVersion, atlasVersion, ...rest } = loaded.config;
     const next = { schemaVersion, atlasVersion: packageVersion, ...rest };
+    changes.push({ verb: "Updated", target: normalizePath(path.join(loaded.root, "config.json")) });
     await writeText(configPath(repoRoot, loaded.root), `${JSON.stringify(next, null, 2)}\n`);
   }
 
   const previous = await readLockfile(repoRoot, loaded.root);
   if (previous.error) {
-    return;
+    return changes;
   }
   const files = await computeLockfileFiles(repoRoot, loaded.config, previous);
   const content = lockfileContent(packageVersion, files);
   const absolutePath = repoPath(repoRoot, lockfileRelativePath(loaded.root));
   if ((await readTextIfExists(absolutePath)) !== content) {
     await writeText(absolutePath, content);
+    changes.push({ verb: previous.exists ? "Updated" : "Created", target: lockfileRelativePath(loaded.root) });
   }
+  return changes;
 }
 
 // Records the current content of every managed skill file as its baseline, so
@@ -201,9 +221,12 @@ export async function adoptSkills(repoRoot) {
 
   for (const { skillName, fileName } of managedSkillFilesFor(loaded.config)) {
     const relativePath = managedFileRelativePath(loaded.config, skillName, fileName);
-    const current = await readTextIfExists(repoPath(repoRoot, relativePath));
-    if (current === null) {
-      continue;
+    let current;
+    try {
+      current = await readFile(repoPath(repoRoot, relativePath), "utf8");
+    } catch (error) {
+      if (error.code === "ENOENT") continue;
+      return null;
     }
     const packaged = packagedSkillFileContent(skillName, fileName);
     files[relativePath] = { sha256: sha256(current), packaged: sha256(packaged) };
@@ -363,7 +386,19 @@ async function addLegacySkillAdvisories(repoRoot, config, findings) {
 }
 
 async function addMaintenanceSkillFindings(repoRoot, config, findings, driftOptions) {
-  for (const check of managedSkillFilesFor(config)) {
+  // An entry point and its references must come from a compatible release.
+  const checks = managedSkillFilesFor(config);
+  const held = new Set();
+  for (const check of checks.filter((item) => item.fileName === "SKILL.md")) {
+    const entryFindings = [];
+    await addManagedSkillFileFinding(repoRoot, config, entryFindings, { ...driftOptions, ...check });
+    findings.push(...entryFindings);
+    if (entryFindings.some((f) => f.code.startsWith("skill-version-") || f.severity === "manual")) {
+      held.add(check.skillName);
+    }
+  }
+  for (const check of checks) {
+    if (check.fileName === "SKILL.md" || held.has(check.skillName)) continue;
     await addManagedSkillFileFinding(repoRoot, config, findings, { ...driftOptions, ...check });
   }
 }
@@ -372,9 +407,17 @@ async function addManagedSkillFileFinding(repoRoot, config, findings, options) {
   const relativePath = managedFileRelativePath(config, options.skillName, options.fileName);
   const absolutePath = repoPath(repoRoot, relativePath);
   const expectedContent = packagedSkillFileContent(options.skillName, options.fileName);
-  const kind = await getPathKind(absolutePath);
+  let info;
+  try {
+    info = await stat(absolutePath);
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      findings.push(manualFinding("unreadable-managed-skill", `Cannot inspect ${relativePath}. Restore access before repairing skills.`));
+      return;
+    }
+  }
 
-  if (kind === "missing") {
+  if (!info) {
     findings.push(fixableFinding(`missing-${options.code}`, `${relativePath} is missing`, {
       type: "write",
       relativePath,
@@ -384,29 +427,20 @@ async function addManagedSkillFileFinding(repoRoot, config, findings, options) {
     return;
   }
 
-  if (kind !== "file") {
+  if (!info.isFile()) {
     findings.push(manualFinding("file-collision", `${relativePath} exists but is not a file`));
     return;
   }
 
-  const currentContent = await readFile(absolutePath, "utf8");
-  if (currentContent === expectedContent) {
+  let currentContent;
+  try {
+    currentContent = await options.read(absolutePath, "utf8");
+  } catch {
+    findings.push(manualFinding("unreadable-managed-skill", `Cannot read ${relativePath}. Restore access before repairing skills.`));
     return;
   }
-
-  // Check the installed skill itself. An adopted edit can outlive both
-  // the package baseline and the workspace version stamp.
-  if (options.fileName === "SKILL.md") {
-    const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(currentContent)?.[1];
-    const metadata = /^metadata:[ \t]*\r?\n((?:[ \t]+[^\r\n]*(?:\r?\n|$))+)/mu.exec(header ?? "")?.[1];
-    const pin = /^ +atlas-cli-version:[ \t]*["']?([\w.-]+)["']?[ \t]*$/mu.exec(metadata ?? "")?.[1];
-    if (parseVersion(pin) && pin !== packageVersion) {
-      findings.push(advisoryFinding(
-        "skill-version-mismatch",
-        `${relativePath} requires Atlas ${pin}, running ${packageVersion}. Use CLI ${pin} or the skill bundled with CLI ${packageVersion}. Confirm the choice before changing either.`,
-        { file: relativePath }
-      ));
-    }
+  if (currentContent === expectedContent) {
+    return;
   }
 
   // Three-way compare (ADR-0004). A baseline whose sha256 equals its packaged
@@ -426,12 +460,27 @@ async function addManagedSkillFileFinding(repoRoot, config, findings, options) {
     return;
   }
 
-  const baseline = options.lockfile ? baselineEntry(options.lockfile, relativePath) : null;
-  if (baseline && sha256(currentContent) === baseline.sha256) {
-    if (baseline.sha256 === baseline.packaged) {
-      findings.push(staleFinding());
-      return;
+  const baseline = baselineEntry(options.lockfile, relativePath);
+  const matches = baseline && sha256(currentContent) === baseline.sha256;
+  if (matches && baseline.sha256 === baseline.packaged) {
+    findings.push(staleFinding());
+    return;
+  }
+
+  if (options.fileName === "SKILL.md") {
+    const pin = skillVersion(currentContent);
+    if (pin !== packageVersion) {
+      const diagnosis = pin ? `requires Atlas ${pin}` : "has no verifiable CLI pin";
+      const choice = pin ? `use CLI ${pin}` : "identify the original release";
+      findings.push(advisoryFinding(
+        pin ? "skill-version-mismatch" : "skill-version-unknown",
+        `${relativePath} ${diagnosis}. Before use, confirm whether to ${choice} or reconcile the complete skill with CLI ${packageVersion}. Preserve local edits and never move documents automatically.`,
+        { file: relativePath }
+      ));
     }
+  }
+
+  if (matches) {
     if (sha256(expectedContent) === baseline.packaged) {
       // Adopted customization, packaged copy unchanged since adoption.
       return;
@@ -439,7 +488,7 @@ async function addManagedSkillFileFinding(repoRoot, config, findings, options) {
     findings.push(advisoryFinding(
       "customized-skill",
       `${relativePath} is an adopted customization, but the packaged ${options.description} changed since adoption. Review the update, then re-run atlas doctor --adopt-skills (or overwrite with atlas doctor --fix --reset-skills)`,
-      { file: relativePath }
+      { file: relativePath, adopted: true }
     ));
     return;
   }
@@ -451,7 +500,7 @@ async function addManagedSkillFileFinding(repoRoot, config, findings, options) {
   ));
 }
 
-async function addManagedFileFindings(repoRoot, root, findings) {
+async function addManagedFileFindings(repoRoot, root, config, findings) {
   const agentsPath = repoPath(repoRoot, "AGENTS.md");
   const currentAgents = await readTextIfExists(agentsPath);
   if (currentAgents !== null) {
@@ -466,14 +515,13 @@ async function addManagedFileFindings(repoRoot, root, findings) {
     }
   }
 
-  const nextAgents = currentAgents === null
-    ? applyManagedBlock("# Project AI Instructions\n", managedBlockId, agentManagedBlock(root))
-    : applyManagedBlock(currentAgents, managedBlockId, agentManagedBlock(root));
+  const block = agentManagedBlock(root, config);
+  const nextAgents = applyManagedBlock(currentAgents ?? "# Project AI Instructions\n", managedBlockId, block);
 
   // Compare block bodies, so a block reformatted only by blank lines around its
   // markers (older Atlas output, or a Markdown formatter) does not count as stale.
   const bodyMatches = currentAgents !== null
-    && managedBlockBody(currentAgents, managedBlockId) === agentManagedBlock(root).trim();
+    && managedBlockBody(currentAgents, managedBlockId) === block.trim();
   if (!bodyMatches && currentAgents !== nextAgents) {
     const blockExists = currentAgents !== null && inspectManagedBlock(currentAgents, managedBlockId).state === "present";
     const code = blockExists ? "stale-managed-block" : "missing-managed-block";
@@ -503,43 +551,40 @@ async function addManagedFileFindings(repoRoot, root, findings) {
 
 }
 
-async function addSkillLinkFindings(repoRoot, config, findings) {
+// Inspect the link itself, including dangling links.
+async function existingLink(file) {
+  try {
+    return (await lstat(file)).isSymbolicLink() ? await readlink(file) : null;
+  } catch (error) {
+    if (error.code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
+async function addSkillLinkFindings(repoRoot, config, findings, installed) {
   const skillsPath = repoPath(repoRoot, resolveArtifactPath(config, "skills"));
   const surfaces = config.agentSurfaces ?? Object.keys(agentSurfaceLinks);
   for (const surface of surfaces) {
     const relativePath = agentSurfaceLinks[surface];
     const absolutePath = repoPath(repoRoot, relativePath);
     const target = normalizePath(path.relative(path.dirname(absolutePath), skillsPath));
-    const kind = await getPathKind(absolutePath);
-    if (kind === "missing") {
+    const currentTarget = await existingLink(absolutePath);
+    if (currentTarget === undefined) {
       findings.push(fixableFinding("missing-skill-link", `${relativePath} is missing`, {
-        type: "symlink",
-        relativePath,
-        absolutePath,
-        target
+        type: "symlink", relativePath, absolutePath, target
       }));
       continue;
     }
-
-    const stats = await lstat(absolutePath);
-    if (!stats.isSymbolicLink()) {
-      const skillsRelativePath = resolveArtifactPath(config, "skills");
-      findings.push(manualFinding(
-        "skill-link-collision",
-        `${relativePath} exists but is not a symlink. Review its skills alongside ${skillsRelativePath}/ with the setup agent. Agree on any moves or disable this surface before running atlas doctor --fix.`
-      ));
+    if (currentTarget !== null && path.resolve(path.dirname(absolutePath), currentTarget) === path.resolve(skillsPath)) continue;
+    if (currentTarget === null || !installed) {
+      findings.push(manualFinding("skill-link-collision",
+        `${relativePath} is already in use. Review its skills alongside ${resolveArtifactPath(config, "skills")}/ with the setup agent. Keep it by excluding "${surface}" from agentSurfaces, or connect Atlas with approval before running atlas doctor --fix.`));
       continue;
     }
-
-    const currentTarget = await readlink(absolutePath);
-    if (currentTarget !== target) {
-      findings.push(fixableFinding("wrong-skill-link-target", `${relativePath} points to ${currentTarget}, expected ${target}`, {
-        type: "symlink",
-        relativePath,
-        absolutePath,
-        target
-      }));
-    }
+    const code = await fileExists(absolutePath) ? "wrong-skill-link-target" : "broken-skill-link";
+    findings.push(fixableFinding(code, `${relativePath} points to ${currentTarget}, expected ${target}`, {
+      type: "symlink", relativePath, absolutePath, target, previousTarget: currentTarget
+    }));
   }
 }
 
@@ -562,10 +607,14 @@ async function addSemanticHealthFindings(repoRoot, config, findings) {
 
   if (config.setupState === "scaffolded") {
     const skill = setupSkillPath(config);
-    const guidance = skill
-      ? `Read ${skill} and follow it to finish setup.`
-      : "Review the project instructions and memory before marking setup as configured.";
-    findings.push(advisoryFinding("setup-pending", `Atlas setup has not been completed. ${guidance}`));
+    if (skill && findings.some((f) => f.file === skill && f.code.startsWith("skill-version-"))) {
+      findings.push(advisoryFinding("setup-pending", "Reconcile the setup skill version before continuing."));
+    } else {
+      const guidance = skill
+        ? `Read ${skill} and follow it to finish setup.`
+        : "Review the project instructions and memory before marking setup as configured.";
+      findings.push(advisoryFinding("setup-pending", `Atlas setup has not been completed. ${guidance}`));
+    }
   }
 
   const languagePath = resolveArtifactPath(config, "language");
@@ -573,29 +622,31 @@ async function addSemanticHealthFindings(repoRoot, config, findings) {
   if (languageContent !== null && countVocabularyDataRows(languageContent) === 0) {
     findings.push(advisoryFinding("empty-language", `${languagePath} has no vocabulary entries yet`));
   }
-
-  const memoryPath = resolveArtifactPath(config, "memory");
-  const memoryAbsolutePath = repoPath(repoRoot, memoryPath);
-  if ((await getPathKind(memoryAbsolutePath)) === "directory") {
-    const entries = await readdir(memoryAbsolutePath);
-    if (entries.length === 1 && entries[0] === "README.md") {
-      findings.push(advisoryFinding("empty-memory", `${memoryPath} contains only README.md — no memory captured yet`));
-    }
-  }
 }
 
 async function addContextFindings(repoRoot, config, findings, diagnostics) {
-  // Collect optional decision metadata while the size scan already has the text.
+  const index = normalizePath(path.join(resolveArtifactPath(config, "memory"), "README.md"));
+  let hasContent = false;
+  let unreadable = false;
   const entries = [];
   const report = await analyzeContextSizes(repoRoot, config, {
     onMemoryFile(file, content) {
       if (content === null) {
+        unreadable = true;
         findings.push(advisoryFinding("unreadable-memory", `Could not read memory file ${file}.`));
       } else {
+        const text = content.trim();
+        if (text && (file !== index || text !== defaultMemoryReadme().trim())) hasContent = true;
         for (const entry of memoryEntries(file, content)) entries.push(entry);
       }
     }
   });
+  if (!hasContent && !unreadable && !findings.some((f) => f.action?.relativePath === index)) {
+    findings.push(advisoryFinding("empty-memory", `${index} has no project content yet.`));
+  }
+  if (findings.some((f) => f.file === report.compactSkillPath && f.code.startsWith("skill-version-"))) {
+    report.compactSkillPath = null;
+  }
   findings.push(...await memoryFindings(repoRoot, entries));
   if (diagnostics) {
     diagnostics.contextSizeReport = report;

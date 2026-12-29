@@ -138,7 +138,7 @@ export async function runCli(argv = process.argv.slice(2), options = {}) {
         return {
           exitCode: 2,
           stdout: "",
-          stderr: "Cannot adopt skills: the Atlas config is missing or invalid. Run atlas doctor and resolve manual conflicts first.\n"
+          stderr: "Cannot adopt skills: the Atlas config is missing or invalid, or a skill is unreadable. Run atlas doctor and resolve manual conflicts first.\n"
         };
       }
       const body = adopted.length === 0
@@ -214,10 +214,13 @@ export async function runCli(argv = process.argv.slice(2), options = {}) {
         }
       }
       await applyFixes(findings);
-      await finalizeWorkspaceMetadata(cwd);
+      const metadata = await finalizeWorkspaceMetadata(cwd);
+      const updates = metadata
+        .filter((change) => !fixable.some((finding) => finding.action?.relativePath === change.target))
+        .map((change) => `${change.verb} ${change.target}\n`).join("");
       return {
         exitCode: 0,
-        stdout: `Atlas doctor --fix\n${formatFindings(findings, { emptyMessage: "No issues found.", fixableHeading: "Applied fixes:" })}`,
+        stdout: `Atlas doctor --fix\n${formatFindings(findings, { emptyMessage: "No issues found.", fixableHeading: "Applied fixes:" })}${updates}`,
         stderr: ""
       };
     }

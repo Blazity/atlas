@@ -9,11 +9,11 @@ metadata:
 
 ## CLI version
 
-Use only `@blazity-atlas/core@0.7.0-dev.0`. Run the project's local `atlas --version` (in Atlas Core, `node bin/atlas.js --version`). Require an exact match, including any prerelease suffix. Reuse the same executable throughout.
+Match `@blazity-atlas/core@0.7.0-dev.0` exactly, including prerelease suffixes. Check local `atlas --version` (Atlas Core: `node bin/atlas.js --version`). Reuse that executable.
 
-On mismatch, stop before writes. Show both versions. Offer to upgrade the CLI to this pin or downgrade this skill to the installed CLI’s release. Reverse the choices for a newer CLI. If the CLI is missing, offer to install the exact package above. Wait for approval.
+Mismatch? Stop before writes. Show both versions. Offer to upgrade the CLI or downgrade this skill to match. Reverse for a newer CLI. Offer the pinned CLI if missing. Explain unavailable options. Wait for approval.
 
-Preserve local edits. Use the complete skill from the matching package or plugin, including its references. Explain any unavailable option. Never relabel a skill, force a repair or use the CLI to move documents. Reload the skill and verify the match before resuming.
+Keep local edits and all companion files together. Never relabel a pin, force repair or allow CLI document moves, even after downgrade. Reload the selected skill and recheck the version.
 
 ## Overview
 
@@ -34,7 +34,7 @@ atlas doctor
 Follow the result before compacting anything:
 
 - Manual findings (exit 2): summarize the conflicts and stop.
-- Fixable drift (exit 1): follow the setup skill’s preview and repair checks before `atlas doctor --fix`. If the worktree is dirty, report the pending repair. Never use `--force` automatically.
+- Fixable drift (exit 1): preview with `atlas init --dry-run`. Stop if it fails, shows a move or the worktree is dirty. Offer `atlas doctor --fix` within the approved scope, then rerun `atlas doctor`.
 - No context-size advisory and no user-named target: report that the AI context is within thresholds and stop.
 
 Capture the authoritative per-file worklist:
@@ -58,7 +58,7 @@ Read each flagged file and bucket its content:
 - Duplicated content → keep one canonical location and reference it from the rest.
 - Stale content contradicted by the repository (with evidence) → delete.
 
-Managed Atlas skill files are report-only: never hand-edit them — the byte-equality drift check reverts any edit on the next `doctor --fix`. An oversized managed skill is package-maintenance work; record it, do not fix it locally.
+Managed skills are report-only. Never hand-edit them during compaction. Normal repair preserves local edits. An explicit `--reset-skills` can overwrite them. Report oversized managed files as package-maintenance work.
 
 ## Phase 3 — Propose
 
@@ -79,6 +79,6 @@ Apply approved edits only. Preserve the AGENTS.md managed block, user rules, com
 
 ## Boundaries
 
-- Missing or thin context (empty vocabulary, empty memory, setup pending) → the `atlas-setup` skill.
+- For missing context, use `atlas-setup` if installed. Otherwise report what is missing.
 - Reviews, gates, and verdicts on AI tools and changes → the `atlas-review` skill, when the workspace enables it.
 - Workspace structure, managed skills, and config → the Atlas CLI (`init`, `doctor --fix`).

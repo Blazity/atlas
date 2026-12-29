@@ -1,4 +1,4 @@
-import { mkdir, rm, symlink, lstat } from "node:fs/promises";
+import { mkdir, rm, symlink, lstat, readlink } from "node:fs/promises";
 import path from "node:path";
 
 import { pathExists, writeText } from "./repo.js";
@@ -19,10 +19,10 @@ export async function applyAction(action) {
     await mkdir(path.dirname(action.absolutePath), { recursive: true });
     if (await pathExists(action.absolutePath)) {
       const stats = await lstat(action.absolutePath);
-      if (stats.isSymbolicLink()) {
+      if (stats.isSymbolicLink() && action.previousTarget === (await readlink(action.absolutePath))) {
         await rm(action.absolutePath);
       } else {
-        throw new Error(`Refusing to replace non-symlink ${action.relativePath}`);
+        throw new Error(`Refusing to replace an unexpected entry at ${action.relativePath}`);
       }
     }
     await symlink(action.target, action.absolutePath);

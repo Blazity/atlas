@@ -48,12 +48,18 @@ A short demo of `atlas init`, the handoff prompt, and `atlas doctor`.
 
 ```bash
 npm install --save-dev --save-exact @blazity-atlas/core
+git status --short
+```
+
+Review and commit the dependency changes through your normal workflow. Start from a clean Git worktree. Noninteractive setup refuses pending writes while the installation changes are uncommitted. Choose your template on the first run. A later `init` keeps your configured template.
+
+```bash
 npx --no-install atlas init
 ```
 
 For a new project, the commands above install the current published package and pin it locally. If you already have an Atlas skill, install its exact version instead. Unreleased skills require the matching checkout or a local package built from it.
 
-Run `atlas init` to create the workspace and get a prompt for your coding agent. For an existing project that already has its own planning and review process, start with `atlas init --template minimal`.
+Run `atlas init` to create the workspace and get a prompt for your coding agent. Configured projects skip onboarding. Review the changed paths before staging files. For an existing project that already has its own planning and review process, start with `atlas init --template minimal`.
 
 The setup agent inspects the project and tries one local workflow. If an existing test covers it, the agent can point to that test. When a check needs special setup or several steps, the agent can write a [project verification skill](skills/atlas-setup/verification.md) and try it from a clean starting state. For example, an export check might compare the downloaded file with the rows selected on screen.
 
@@ -72,8 +78,8 @@ These are behaviors you can verify in two minutes, not promises:
 - **Refuses dirty worktrees.** `init` and `doctor --fix` stop when you have uncommitted changes (and name the offending files); `--force` is the explicit override.
 - **Preserves your content.** An existing `AGENTS.md` gets one fenced managed block appended; everything you wrote stays. Repairs never touch content outside managed blocks.
 - **Idempotent.** A second `init` prints `Already up to date — nothing to write.`
-- **Previewable.** `init --dry-run` shows every planned write and touches nothing.
-- **Plain files only.** No database, no daemon; the only network call is the explicitly invoked update check (`atlas update` / `doctor --check-updates`). Uninstall = delete the workspace directory, the managed block in `AGENTS.md`, and three symlinks.
+- **Previewable.** `init --dry-run` shows planned scaffold actions without writing. Review the version stamp and lockfile after applying changes.
+- **Plain files only.** Back up project memory before uninstalling. Remove only links that point to the Atlas workspace.
 
 ## One structure, everything in it
 
@@ -89,6 +95,8 @@ This repository runs on Atlas. Its own workspace is the demo:
 - [`.ai/results/`](.ai/results) — review verdicts from the `atlas-review` process gate.
 
 ### Existing workflows
+
+If an agent already discovers project skills through a link, first setup preserves it and leaves that surface out of `agentSurfaces`. To connect Atlas later, first check which project skills would lose visibility and agree how to keep them available. Then opt in through the config and review the repair. Atlas continues to repair its managed links. A conflicting real directory or a conflicting link in a preset config without an installation lockfile requires a decision.
 
 A new Atlas workspace skips template aliases for paths that already exist. For example, an existing `docs/adrs` directory stays in place. The [setup skill](skills/atlas-setup/SKILL.md) can link to that index or offer to replace overlapping parts of another workflow, such as Superpowers, with Atlas. The team decides what to switch and which records to keep.
 
@@ -182,7 +190,9 @@ The exit codes are a frozen contract:
 
 Advisories (setup pending, empty memory, oversized context) inform and never fail a build. `doctor --json` emits the findings as structured data for scripting. Pin the version rather than `@latest`: managed skill files are byte-compared, so upgrading the package and running `doctor --fix` belong in the same change.
 
-Context-size advisories watch the files agents actually load — `AGENTS.md`, `CLAUDE.md`, vocabulary, memory, decisions, managed skills — against heuristic character budgets informed by documented agent caps (for example, Codex reads at most 32 KiB of project docs by default). They are hints to compact, not model limits. When one fires, `atlas doctor --handoff context-size` prints a safe cleanup prompt for any agent, and the `atlas-compact` managed skill runs the full loop: measure with the CLI, propose a per-file plan, apply approved edits, re-run `doctor` for before/after proof.
+Atlas estimates the root instruction budget from `AGENTS.md` and `CLAUDE.md`. It reports on-demand memory and vocabulary separately in `status` and under `contextBudgets.onDemand` in JSON. Individual file limits still apply to memory, vocabulary, decisions and managed skills. These sizes are estimates. Atlas does not measure what an agent reads.
+
+A useful memory index can stand alone. An untouched example plus blank topics still triggers `empty-memory`. For an oversized file, use `atlas doctor --handoff context-size`. The agent needs explicit approval before editing or moving content, even when the compact skill is disabled.
 
 ## Matching skills to the CLI
 
@@ -195,7 +205,7 @@ For example, if the installed CLI is older than the skill, the agent should offe
 
 Reverse the choices for a newer CLI. Reload the selected skill and check the version again. Keep older CLIs from moving documents by checking the preview before any repair.
 
-`doctor` reports a `skill-version-mismatch` advisory when an installed managed skill declares a different version, including adopted customizations. Existing drift and downgrade protections still apply. Skills owned by the project are outside this check.
+Doctor reports a different pin as `skill-version-mismatch`. A customized entry without a readable pin gets `skill-version-unknown`. Both are advisories. Normal repair keeps the customized entry and its companion files together. Identify the original release or reconcile the whole skill with the installed package before using it. Preserve local changes and the rule that only agents move approved documents. A reset overwrites customizations across all selected skills. Project-owned skills are separate.
 
 ## Updating
 
@@ -214,7 +224,7 @@ The package includes [the configuration schema](schema/config.schema.json) and [
 
 ## Reviews that leave a verdict
 
-For a formal review, `atlas-review` provides five modes (Intake, Plan, Review, Gate, Postmortem). It records a verdict with evidence, risks and an owner in the configured results directory. A proposal or an ordinary verification check does not require this workflow.
+For a formal review, `atlas-review` records a verdict and evidence in the configured results directory. With results disabled, the agent can provide informal feedback in chat. Recording a formal verdict requires a decision to enable a results path.
 
 Claude Code users run `/atlas-review`. Any other agent gets the same behavior from one instruction: *"read `.ai/skills/atlas-review/SKILL.md`"*.
 

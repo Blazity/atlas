@@ -21,8 +21,8 @@ export function planTreeLines(plan, { color }) {
 // The outro's pasteable handoff prompt must stand out: prompt lines render in
 // brand orange, the surrounding guidance dims. Without color this is exactly
 // initNextStepText, byte for byte — the plain CLI path shares that text.
-export function renderNextStepText(root, { color, prompt = setupHandoffPrompt(root) }) {
-  const text = initNextStepText(root, prompt);
+export function renderNextStepText(root, { color, prompt = setupHandoffPrompt(root), showClaude = true }) {
+  const text = initNextStepText(root, prompt, showClaude);
   if (!color) {
     return text;
   }
@@ -122,9 +122,11 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
     return 2;
   }
 
+  for (const notice of plan.notices) ui.log.warn(`[${notice.code}] ${notice.message}`);
+
   if (plan.actions.length === 0) {
     ui.note("Already up to date. Nothing to write.", "atlas");
-    ui.outro(renderNextStepText(plan.root, { color, prompt: plan.setupPrompt }));
+    ui.outro(renderNextStepText(plan.root, { color, prompt: plan.setupPrompt, showClaude: plan.showClaude }));
     return 0;
   }
 
@@ -168,9 +170,12 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
   const write = ui.spinner();
   write.start(`writing ${plan.actions.length} files…`);
   await applyFixes(plan.fixable);
-  await finalizeWorkspaceMetadata(cwd);
+  const metadata = await finalizeWorkspaceMetadata(cwd);
   write.stop(`Workspace written to ${plan.root}/ · ${plan.actions.length} files`);
 
+  for (const change of metadata) {
+    if (!plan.actions.some((action) => action.target === change.target)) ui.log.success(`${change.verb} ${change.target}`);
+  }
   const doctor = ui.spinner();
   doctor.start("running doctor…");
   const verdict = summarizeDoctorPass(await collectDoctorFindings(cwd, { root: plan.root }));
@@ -180,7 +185,7 @@ export async function runInteractiveInit({ cwd, templateName = "standard", color
     report(`[${finding.code}] ${finding.message}`);
   }
 
-  ui.outro(renderNextStepText(plan.root, { color, prompt: plan.setupPrompt }));
+  ui.outro(renderNextStepText(plan.root, { color, prompt: plan.setupPrompt, showClaude: plan.showClaude }));
 
   if (plan.setupPrompt) {
     await offerAgentLaunch(ui, plan.setupPrompt);

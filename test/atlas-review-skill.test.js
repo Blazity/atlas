@@ -53,6 +53,7 @@ test("review skill refuses to guess missing setup context", async () => {
   assert.match(skill, /Context Dependency Rule/);
   assert.match(skill, /If product, architecture, runtime, workflow, vocabulary, or external-system context is missing/);
   assert.match(skill, /do not invent it/);
-  assert.match(skill, /route the user back through `atlas-setup`/);
+  assert.match(skill, /`atlas-setup` if installed/);
+  assert.match(skill, /paths\.results.*null.*leave it disabled/);
   assert.match(skill, /open questions/);
 });

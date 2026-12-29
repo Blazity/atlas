@@ -15,19 +15,15 @@ test("initNextStepText leads with a self-locating pasteable agent prompt", () =>
   assert.doesNotMatch(text, /If you start from the skill first/);
 });
 
-test("agentManagedBlock carries the documentation depersonalization rules", () => {
+test("managed guidance points to project knowledge and protects existing records", () => {
   const block = agentManagedBlock();
-  assert.match(block, /## Atlas Documentation Rules/);
-  assert.match(block, /needs, decisions, and reasons, never individuals or internal process/);
-  assert.match(block, /not "<name> wanted memory"/);
-  assert.match(block, /personal names, private schedules, internal-only references, and absolute local paths/);
-});
-
-test("agentManagedBlock tells agents to read memory and vocabulary and to respect disabled paths", () => {
-  const block = agentManagedBlock();
-  assert.match(block, /index in `paths\.memory`/);
-  assert.match(block, /vocabulary \(`paths\.language`\) relevant to the task/);
-  assert.match(block, /A path set to `null` is disabled: do not create it\./);
+  for (const file of [".ai/config.json", ".ai/memory/README.md", ".ai/LANGUAGE.md"]) {
+    assert.ok(block.includes(`](${file})`));
+  }
+  assert.match(block, /explicit approval/);
+  assert.match(block, /disabled paths/);
+  assert.match(block, /private discussions/);
+  assert.match(block, /accepted amendments/);
 });
 
 test("initNextStepText derives every workspace path from the given root", () => {
@@ -36,5 +32,5 @@ test("initNextStepText derives every workspace path from the given root", () => 
   assert.doesNotMatch(text, /\.ai\//);
   assert.match(text, /Claude Code: run \/atlas-setup \(or \/atlas:atlas-setup with the Atlas plugin\)/);
   assert.match(text, /atlas doctor --fix/);
-  assert.match(text, /git add \.workspace .*\.atlas/);
+  assert.doesNotMatch(text, /git add/);
 });

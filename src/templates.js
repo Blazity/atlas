@@ -5,25 +5,28 @@ import { createConfigForTemplate, enabledManagedSkills, normalizePath, resolveAr
 
 export const managedBlockId = "artifact-paths";
 
-export function agentManagedBlock(root = ".ai") {
-  const configReference = `\`${normalizePath(path.join(root, "config.json"))}\``;
+function projectLink(label, target) {
+  if (path.isAbsolute(target)) return label;
+  const href = normalizePath(target).split("/").map((part) =>
+    encodeURIComponent(part).replaceAll("(", "%28").replaceAll(")", "%29")
+  ).join("/");
+  return `[${label}](${href})`;
+}
+
+export function agentManagedBlock(root = ".ai", config = createConfigForTemplate("standard", root)) {
+  const index = projectLink("memory index", path.join(resolveArtifactPath(config, "memory"), "README.md"));
+  const language = projectLink("vocabulary", resolveArtifactPath(config, "language"));
+  const settings = projectLink("workspace config", path.join(root, "config.json"));
   return [
-    "## Atlas Artifact Paths",
+    "## Project context",
     "",
-    `${configReference} is the source of truth for AI artifact locations in this repository.`,
-    "Start with the index in `paths.memory` (README.md). Read the entries and vocabulary (`paths.language`) relevant to the task. Check existing files if the index is incomplete.",
-    "Use the linked check for the behavior you change, within the permissions for the task. Update it alongside intentional changes. Report unexpected differences before revising expectations.",
-    "Check every original requirement against observed behavior, including a counterexample. State any unverified scope.",
-    "Apply accepted amendments. If the request is missing, say so. A draft plan or passing test alone cannot establish what was requested.",
-    "Before writing memory, vocabulary, skill outputs, or any plans, research, decisions, ADRs or results the config enables, resolve the destination through `artifactRoot`, `paths`, and `pathAliases`. A path set to `null` is disabled: do not create it.",
-    "Use aliases for new outputs. Read and edit existing documents in place. Move them only with explicit approval.",
-    `Do not create new documentation roots unless ${configReference} explicitly allows them.`,
+    `When a project decision affects the task, follow its entry in the ${index}. Consult the ${language} when a term matters.`,
     "",
-    "## Atlas Documentation Rules",
+    "For behavior changes, run the relevant existing check within the task's permissions. Apply accepted amendments. Check every original requirement against observed behavior, including a counterexample. State any unverified scope. Report missing requirements or conflicts before changing expectations.",
     "",
-    "Durable documentation records needs, decisions, and reasons, never individuals or internal process.",
-    'Write "memory was needed to persist context across runs", not "<name> wanted memory".',
-    "Keep personal names, private schedules, internal-only references, and absolute local paths out of workspace artifacts."
+    `Use the ${settings} to route new records through enabled paths and aliases. Leave disabled paths unused. Edit existing records in place. Move documents only with explicit approval.`,
+    "",
+    "Record each decision once, with its reason and source. Omit personal details, private discussions and absolute local paths."
   ].join("\n");
 }
 
@@ -103,22 +106,13 @@ export function setupHandoffPrompt(root = ".ai", config = createConfigForTemplat
   ].join("\n");
 }
 
-export function initNextStepText(root = ".ai", prompt = setupHandoffPrompt(root)) {
-  const normalizedRoot = normalizePath(root);
-  const scaffoldPaths = [normalizedRoot, ".claude", ".agents", ".cursor", "AGENTS.md", "CLAUDE.md"];
-  if (normalizedRoot !== ".ai") {
-    scaffoldPaths.push(".atlas");
-  }
+export function initNextStepText(root = ".ai", prompt = setupHandoffPrompt(root), showClaude = true) {
   const handoff = prompt === null ? [] : [
-    "Next step — paste this to your coding agent:",
+    "Next step: paste this to your coding agent:",
     "",
     ...prompt.split("\n").map((line) => `  ${line}`),
     "",
-    "Claude Code: run /atlas-setup (or /atlas:atlas-setup with the Atlas plugin)"
+    ...(showClaude ? ["Claude Code: run /atlas-setup (or /atlas:atlas-setup with the Atlas plugin)"] : [])
   ];
-  return [
-    ...handoff,
-    "Repair drift later: atlas doctor --fix",
-    `Commit the scaffold when ready: git add ${scaffoldPaths.join(" ")}`
-  ].join("\n");
+  return [...handoff, "Repair drift later: atlas doctor --fix"].join("\n");
 }

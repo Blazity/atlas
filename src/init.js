@@ -47,13 +47,16 @@ export async function runInit(options) {
 
   if (!options.dryRun) {
     await applyFixes(plan.fixable);
-    await finalizeWorkspaceMetadata(cwd);
+    for (const change of await finalizeWorkspaceMetadata(cwd)) {
+      if (!plan.actions.some((action) => action.target === change.target)) plan.actions.push(change);
+    }
   }
 
   const title = options.dryRun ? "Atlas init dry run" : "Atlas init";
   const body = formatApplied(plan.actions, { dryRun: Boolean(options.dryRun) });
-  const meta = `Template: ${plan.templateName}\nRoot: ${plan.root}\n`;
-  const nextStep = options.dryRun ? "" : `\n${initNextStepText(plan.root, plan.setupPrompt)}\n`;
+  const notices = plan.notices.map((f) => `[${f.code}] ${f.message}\\n`).join("");
+  const meta = `${notices}Template: ${plan.templateName}\nRoot: ${plan.root}\n`;
+  const nextStep = options.dryRun ? "" : `\n${initNextStepText(plan.root, plan.setupPrompt, plan.showClaude)}\n`;
 
   return { exitCode: 0, stdout: `${title}\n\n${body}${meta}${nextStep}`, stderr: "" };
 }

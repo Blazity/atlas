@@ -1,4 +1,5 @@
 import { readdir, readFile, stat } from "node:fs/promises";
+import { parseFrontmatter } from "./skill-frontmatter.js";
 import path from "node:path";
 
 import { collectContextFileCandidates } from "./context-size.js";
@@ -109,7 +110,7 @@ async function collectSecurityTargets(repoRoot, config, reader) {
   }
 
   if (isPathEnabled(config, "results")) {
-    await addMarkdownDirectoryTargets(reader, targets, resolveArtifactPath(config, "results"), { dataFile: true });
+    await addDirectoryTargets(reader, targets, resolveArtifactPath(config, "results"), { dataFile: true, markdownOnly: true });
   }
   await addDirectoryTargets(reader, targets, resolveArtifactPath(config, "skills"), { writeSurface: true });
   await addDirectoryTargets(reader, targets, ".claude/rules", { instructionFile: true, writeSurface: true });
@@ -134,25 +135,10 @@ function addTarget(targets, relativePath, flags) {
   });
 }
 
-async function addMarkdownDirectoryTargets(reader, targets, relativeRoot, flags) {
-  await addDirectoryTargets(reader, targets, relativeRoot, { ...flags, markdownOnly: true });
-}
-
-async function addDirectoryTargets(reader, targets, relativeRoot, flags) {
-  const root = normalizePath(relativeRoot);
-  const stats = await reader.stat(root);
-  if (!stats?.isDirectory()) {
-    return;
-  }
-
-  const entries = await reader.entries(root);
-  for (const entry of entries) {
-    const relativePath = normalizePath(path.join(root, entry.name));
-    if (entry.isDirectory()) {
-      await addDirectoryTargets(reader, targets, relativePath, flags);
-    } else if (entry.isFile() && (!flags.markdownOnly || /\.md$/iu.test(entry.name))) {
-      addTarget(targets, relativePath, flags);
-    }
+async function addDirectoryTargets(reader, targets, root, flags) {
+  if (!(await reader.stat(root))?.isDirectory()) return;
+  for (const { relativePath } of await listFiles(reader, root)) {
+    if (!flags.markdownOnly || /\.md$/iu.test(relativePath)) addTarget(targets, relativePath, flags);
   }
 }
 
@@ -430,20 +416,6 @@ function securityFinding({ code, file, line, patternClass, summary, remediation 
       `Pattern: ${patternClass}`,
       `Remediation: ${remediation}`
     ]
-  };
-}
-
-function parseFrontmatter(content) {
-  const lines = content.split("\n");
-  if (lines[0]?.trim() !== "---") {
-    return null;
-  }
-  const end = lines.slice(1).findIndex((line) => line.trim() === "---");
-  if (end === -1) {
-    return null;
-  }
-  return {
-    lines: lines.slice(1, end + 1).map((text, index) => ({ text, line: index + 2 }))
   };
 }
 

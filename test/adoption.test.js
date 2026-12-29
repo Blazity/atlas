@@ -159,7 +159,7 @@ test("an edited managed block reports as stale, a missing one as missing", async
   await withTempRepo(async (directory) => {
     await runCli(["init"], { cwd: directory });
     const agents = await readFile(path.join(directory, "AGENTS.md"), "utf8");
-    await writeFile(path.join(directory, "AGENTS.md"), agents.replace("source of truth", "edited words"));
+    await writeFile(path.join(directory, "AGENTS.md"), agents.replace(/(<!-- BEGIN ATLAS:[^\n]+\n)/, "$1edited words\n"));
 
     const edited = await runCli(["doctor"], { cwd: directory });
     assert.equal(edited.exitCode, 1);
@@ -173,14 +173,12 @@ test("an edited managed block reports as stale, a missing one as missing", async
   });
 });
 
-test("init next-step text offers both Claude Code invocations and a commit nudge", () => {
-  const text = initNextStepText();
-  assert.match(text, /Claude Code: run \/atlas-setup/);
-  assert.match(text, /\/atlas:atlas-setup/);
-  assert.match(text, /git add \.ai \.claude \.agents \.cursor AGENTS\.md CLAUDE\.md/);
-
-  const custom = initNextStepText(".workspace");
-  assert.match(custom, /git add \.workspace \.claude \.agents \.cursor AGENTS\.md CLAUDE\.md \.atlas/);
+test("init offers a matching skill without staging the workspace", () => {
+  for (const root of [".ai", ".workspace"]) {
+    const handoff = initNextStepText(root);
+    assert.ok(handoff.includes(`${root}/skills/atlas-setup/SKILL.md`));
+    assert.doesNotMatch(handoff, /git add/);
+  }
 });
 
 test("language scaffold ships one marked example row; memory scaffold shows the quality bar", () => {

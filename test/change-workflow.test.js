@@ -1,27 +1,19 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
 import { runCli } from "../src/cli.js";
 import { createConfigForTemplate, getTemplateNames } from "../src/config.js";
 import { analyzeContextSizes } from "../src/context-size.js";
-import { commitAll, createGitRepo } from "./helpers/git.js";
-
-async function workspace(t) {
-  const cwd = await mkdtemp(path.join(tmpdir(), "atlas-change-"));
-  t.after(() => rm(cwd, { recursive: true, force: true }));
-  await createGitRepo(cwd);
-  return cwd;
-}
+import { commitAll, temporaryRepo } from "./helpers/git.js";
 
 const check = "Check every original requirement against observed behavior, including a counterexample. State any unverified scope.";
 const proposal = "atlas-propose/SKILL.md";
 
 for (const template of getTemplateNames()) {
   test(`${template} verifies the request without installing a proposal workflow`, async (t) => {
-    const cwd = await workspace(t);
+    const cwd = await temporaryRepo(t);
     const init = await runCli(["init", "--ci", "--template", template], { cwd });
     assert.equal(init.exitCode, 0);
     const instructions = await readFile(path.join(cwd, "AGENTS.md"), "utf8");
@@ -37,7 +29,7 @@ for (const template of getTemplateNames()) {
 }
 
 test("a proposal skill can be selected without enabling planning, review or setup", async (t) => {
-  const cwd = await workspace(t);
+  const cwd = await temporaryRepo(t);
   const config = createConfigForTemplate("minimal", ".team");
   config.managedSkills = ["atlas-propose"];
   config.paths.skills = "tools";
@@ -80,7 +72,7 @@ test("a proposal skill can be selected without enabling planning, review or setu
 });
 
 test("existing instructions gain the requirement check once and preserve project text", async (t) => {
-  const cwd = await workspace(t);
+  const cwd = await temporaryRepo(t);
   const file = path.join(cwd, "AGENTS.md");
   const existing = "# Project\n\nRead the shipping contract.\n";
   await writeFile(file, existing);
@@ -95,7 +87,7 @@ test("existing instructions gain the requirement check once and preserve project
 });
 
 test("opting in and out on an existing workspace preserves the installed skill and local edits", async (t) => {
-  const cwd = await workspace(t);
+  const cwd = await temporaryRepo(t);
   assert.equal((await runCli(["init", "--ci"], { cwd })).exitCode, 0);
   const configPath = path.join(cwd, ".ai/config.json");
   const config = JSON.parse(await readFile(configPath, "utf8"));
@@ -130,7 +122,7 @@ test("opting in and out on an existing workspace preserves the installed skill a
 });
 
 test("checking the original request is independent of managed skills", async (t) => {
-  const cwd = await workspace(t);
+  const cwd = await temporaryRepo(t);
   const config = createConfigForTemplate("minimal");
   config.managedSkills = [];
   await mkdir(path.join(cwd, ".ai"));

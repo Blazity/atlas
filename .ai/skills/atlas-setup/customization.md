@@ -1,68 +1,19 @@
-# Atlas Customization
+# Customize Atlas
 
-Use this file only after the user explicitly accepts the end-of-setup customization offer or asks for repository-specific Atlas customization.
+Use the verified CLI from setup. Read the workspace config and inspect existing project instructions before proposing changes.
 
-## Purpose
+## Reuse the project’s workflow
 
-Customization adapts the installed harness to the repository's working style after the CLI has created a valid deterministic baseline.
+If Superpowers, an ADR system or another skill covers the same task, offer to replace only the overlapping part. Keep the existing workflow unless the user approves the switch. For example, Atlas can handle new plans while the project keeps its numbered decisions and links to the original ADR index.
 
-The CLI owns templates, paths, managed files, symlinks, and repair behavior. This workflow owns user preferences, team conventions, and project-specific agent guidance.
+Use `artifactRoot`, `paths` and `pathAliases` for new outputs. Keep disabled paths disabled. Edit existing records in place. Before any move, show the sources, destinations and affected links. Get explicit approval for that scope. Move approved files yourself. On a conflict, preserve both versions and stop. Update inbound links and verify the contents and references.
 
-## Ground Rules
+## Keep existing skills discoverable
 
-- Read the workspace config before proposing file changes: `.ai/config.json`, or the `<root>/config.json` found through the `.atlas` repo-root pointer.
-- Preserve human-authored content outside managed blocks.
-- Ask one focused question at a time.
-- Prefer concrete choices with a recommended default.
-- Do not invent product, ownership, deployment, or workflow facts.
-- Do not create new artifact roots unless the user explicitly asks for them.
-- Changing artifact paths only affects routing. Follow the setup skill’s approval and verification steps for any document moves.
+First setup leaves a project’s existing skills link in place. Keep that surface out of `agentSurfaces` unless the team wants Atlas connected. Before switching, explain which skills would disappear, agree how to preserve access and confirm any moves. Never delete an existing collection. Verify discovery through each selected link.
 
-## Interview Areas
+To enable an optional managed skill, preserve the current `managedSkills` selection. When the setting is absent the defaults are `atlas-setup`, `atlas-review` and `atlas-compact`. Add `atlas-propose` only on request.
 
-Ask only for information that affects future agent behavior.
+## Verify the change
 
-Good customization topics:
-
-- artifact layout preferences, expressed through `artifactRoot` and `paths` in the config;
-- agent surfaces: the config's `agentSurfaces` field — an array, subset of `["claude", "agents", "cursor"]`, default all — which `doctor` enforces;
-- preferred agent strictness: lightweight, standard, or strict;
-- project type: app, library, monorepo, agency/client project, or custom;
-- safe commands and commands that require approval;
-- branch, release, deployment, and QA expectations;
-- domain vocabulary and avoided terminology;
-- project-specific local skills the team wants agents to use.
-
-## Template Awareness
-
-Inspect `template` in the workspace config when present.
-
-- `standard`: keep guidance general and concise.
-- `library`: emphasize public API stability, examples, release notes, compatibility, and documentation.
-- `app`: emphasize runtime behavior, environment variables, deployment, QA evidence, and product context.
-- `monorepo`: emphasize package boundaries, workspace commands, shared contracts, and cross-package blast radius.
-- `agency`: emphasize client context, handoff notes, decision history, vocabulary, and delivery constraints.
-- `minimal`: reuse the project's planning and review process. Keep disabled paths disabled.
-
-Templates are starting points. If the repository needs a different shape, ask before changing the config.
-
-Only when requested, add `atlas-propose` to `managedSkills` for optional change proposals. Preserve the existing list. If the field is absent, keep the defaults (`atlas-setup`, `atlas-review`, `atlas-compact`) when adding it. Proposals work in chat even with `paths.plans` disabled.
-
-## Update Targets
-
-Use configured paths, not hardcoded locations.
-
-- `AGENTS.md`: concise repo-level rules, commands, invariants, and safety boundaries.
-- `LANGUAGE.md`: canonical project terms and avoided synonyms.
-- `memory/product.md`: stable product, user, business, or client facts.
-- `memory/architecture.md`: stable architecture facts, boundaries, and invariants.
-- `memory/stack.md`: runtime, package manager, framework, test, and deployment facts.
-- `memory/lessons.md`: only proven, non-obvious pitfalls.
-- `skills/`: optional project-local skills requested by the user.
-
-## Completion
-
-1. Run `doctor` with the same CLI used for setup. Stop on manual conflicts.
-2. For fixable findings, follow the setup skill’s preview and repair steps. If the preview fails, proposes a move or the worktree is dirty, report the pending repair. Never force it. Otherwise run `doctor --fix` within the approved scope.
-3. Rerun `doctor` and verify each newly enabled skill exists under the configured `paths.skills`. If a skill is missing or a blocking finding remains, report setup as incomplete.
-4. Summarize the choices and files changed.
+Run `doctor`. For fixable drift, use the setup preview and clean-worktree checks before `doctor --fix`. Rerun `doctor` and verify each newly enabled skill exists under the configured `paths.skills` with matching references and version. Report missing files, unresolved conflicts or a pending repair as incomplete.

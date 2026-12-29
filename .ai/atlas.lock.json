@@ -3,20 +3,20 @@
   "atlasVersion": "0.7.0-dev.0",
   "files": {
     ".ai/skills/atlas-compact/SKILL.md": {
-      "sha256": "4fb02ecfbc1c503a3d9b5668d5e575ae28fa89dfdaf387b9cd387dde7713113d",
-      "packaged": "4fb02ecfbc1c503a3d9b5668d5e575ae28fa89dfdaf387b9cd387dde7713113d"
+      "sha256": "d95d47016b5ad91e1dc6417ee16a754dc9e18f4d543359984be9f60a2b9858b6",
+      "packaged": "d95d47016b5ad91e1dc6417ee16a754dc9e18f4d543359984be9f60a2b9858b6"
     },
     ".ai/skills/atlas-review/SKILL.md": {
-      "sha256": "f6b51f088b1e50a4e674faac841797c291f27e3b5f5f57569bedf813a7f5c16b",
-      "packaged": "f6b51f088b1e50a4e674faac841797c291f27e3b5f5f57569bedf813a7f5c16b"
+      "sha256": "9cf74b947ca8f1c6bf9fe0e9dc82ca80e5499d8944c000e438469dd69031fcd9",
+      "packaged": "9cf74b947ca8f1c6bf9fe0e9dc82ca80e5499d8944c000e438469dd69031fcd9"
     },
     ".ai/skills/atlas-setup/SKILL.md": {
-      "sha256": "b6656a786b5a78eb81ea37d68d1001025e847eb891326539a68a018b785ce4b5",
-      "packaged": "b6656a786b5a78eb81ea37d68d1001025e847eb891326539a68a018b785ce4b5"
+      "sha256": "febb5dc949e6e5154e9808acd9bd021baaaea2864c122333b3953c1fd4485715",
+      "packaged": "febb5dc949e6e5154e9808acd9bd021baaaea2864c122333b3953c1fd4485715"
     },
     ".ai/skills/atlas-setup/customization.md": {
-      "sha256": "9f69a833b0a4d6dfebd0cc034aa4e3fc88a8261a8bb3c6df2935831c8f3ad6f2",
-      "packaged": "9f69a833b0a4d6dfebd0cc034aa4e3fc88a8261a8bb3c6df2935831c8f3ad6f2"
+      "sha256": "93f5f693edd0bc7c66b153e5b7482516ad5cf0cb005b6fca0f6f6bb915e28c53",
+      "packaged": "93f5f693edd0bc7c66b153e5b7482516ad5cf0cb005b6fca0f6f6bb915e28c53"
     },
     ".ai/skills/atlas-setup/verification.md": {
       "sha256": "790d02f1620e51c3b02185ee9d00b1b0b8b8b4eb5d371295d8fe1282ffa4bb1a",
